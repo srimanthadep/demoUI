@@ -184,7 +184,7 @@ export default function GeminiChat() {
             prompt += `- Total Students: ${geminiContext.studentData.total}\n`;
             prompt += `- Fee Status: Paid (${geminiContext.studentData.byFeeStatus?.paid || 0}), Partial (${geminiContext.studentData.byFeeStatus?.partial || 0}), Unpaid (${geminiContext.studentData.byFeeStatus?.unpaid || 0}), Zero Fee (${geminiContext.studentData.byFeeStatus?.zero || 0})\n`;
             if (geminiContext.studentData.studentsWithZeroFee?.length > 0) {
-                prompt += `- Students with Zero Tuition Fee (${geminiContext.studentData.studentsWithZeroFee.length}): ${geminiContext.studentData.studentsWithZeroFee.map((s: any) => s.name).join(', ')}\n`;
+                prompt += `- Students with Zero School Fee (${geminiContext.studentData.studentsWithZeroFee.length}): ${geminiContext.studentData.studentsWithZeroFee.map((s: any) => s.name).join(', ')}\n`;
             }
         }
 
@@ -365,13 +365,16 @@ export default function GeminiChat() {
             <motion.button
                 id="gemini-chat-btn"
                 className="gemini-fab"
+                style={{ background: '#f8f9fa', borderRadius: '50%' }}
                 onClick={() => setIsOpen(o => !o)}
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.95 }}
                 title="Ask SchoolBot (AI)"
                 aria-label="Open Gemini AI chat"
             >
-                <motion.span
+                <motion.img
+                    src="/pwa-192x192.png"
+                    alt="Gemini AI"
                     animate={{
                         scale: [1, 1.12, 1],
                         rotate: [0, 8, -8, 0]
@@ -380,10 +383,8 @@ export default function GeminiChat() {
                         scale: { duration: 2.8, repeat: Infinity, ease: 'easeInOut' },
                         rotate: { duration: 2.8, repeat: Infinity, ease: 'easeInOut' }
                     }}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                    <GeminiLogo size={38} />
-                </motion.span>
+                    style={{ width: 38, height: 38, objectFit: 'contain' }}
+                />
             </motion.button>
 
             {/* Chat Window */}
@@ -391,6 +392,7 @@ export default function GeminiChat() {
                 {isOpen && (
                     <motion.div
                         className="gemini-chat-window"
+                        style={{ background: '#f8f9fa' }}
                         initial={{ opacity: 0, scale: 0.85, y: 20, originX: 0, originY: 1 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.85, y: 20 }}

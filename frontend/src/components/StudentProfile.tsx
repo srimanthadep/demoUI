@@ -4,7 +4,7 @@ import { formatCurrency, formatDate, generateFeeReceiptPDF } from '../utils/pdfU
 import {
     MdClose, MdPerson, MdSchool, MdPayment, MdHistory,
     MdPhone, MdEmail, MdHome, MdCalendarToday,
-    MdDownload, MdPrint
+    MdDownload, MdPrint, MdCategory
 } from 'react-icons/md';
 import { FaWhatsapp } from 'react-icons/fa';
 import { motion } from 'framer-motion';
@@ -18,11 +18,11 @@ interface StudentProfileProps {
 export default function StudentProfile({ student, settings, onClose }: StudentProfileProps) {
     const [payments, setPayments] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<'overview' | 'tuition' | 'books' | 'timeline'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'tuition' | 'books' | 'others' | 'timeline'>('overview');
 
     useEffect(() => {
         if (student?._id) {
-            API.get(`/students/${student._id}/payments`)
+            API.get(`/students/${student._id}/fee-records`)
                 .then(res => setPayments(res.data.payments || []))
                 .catch(() => { })
                 .finally(() => setLoading(false));
@@ -31,8 +31,9 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
 
     if (!student) return null;
 
-    const tuitionPayments = payments.filter(p => p.feeType !== 'book');
+    const tuitionPayments = payments.filter(p => !p.feeType || p.feeType === 'tuition');
     const bookPayments = payments.filter(p => p.feeType === 'book');
+    const othersPayments = payments.filter(p => p.feeType !== 'tuition' && p.feeType !== 'book');
 
     const tuitionPaid = student.totalPaid || 0;
     const tuitionTotal = student.totalFee || 0;
@@ -43,6 +44,8 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
     const bookTotal = student.totalBookFee || 0;
     const bookPending = student.pendingBookAmount || 0;
     const bookPercent = bookTotal > 0 ? Math.round((bookPaid / bookTotal) * 100) : 0;
+    
+    const othersPaid = othersPayments.reduce((sum, p) => sum + p.amount, 0);
 
     const allPayments = [...payments].sort((a, b) =>
         new Date(b.paymentDate || b.createdAt).getTime() - new Date(a.paymentDate || a.createdAt).getTime()
@@ -69,8 +72,9 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
 
     const tabs = [
         { key: 'overview', label: '📊 Overview', shortLabel: '📊' },
-        { key: 'tuition', label: '🎓 Tuition', shortLabel: '🎓' },
+        { key: 'tuition', label: '🎓 School Fee', shortLabel: '🎓' },
         { key: 'books', label: '📚 Books', shortLabel: '📚' },
+        { key: 'others', label: '🏷️ Others', shortLabel: '🏷️' },
         { key: 'timeline', label: '📅 Timeline', shortLabel: '📅' }
     ];
 
@@ -171,45 +175,90 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
                                         <div style={{ fontSize: 11, color: '#6b7280' }}>Gender</div>
                                         <div style={{ fontSize: 14, fontWeight: 600, textTransform: 'capitalize' }}>{student.gender || '-'}</div>
                                     </div>
+                                    <div className="highlight-box" style={{ padding: 12 }}>
+                                        <div style={{ fontSize: 11, color: '#6b7280' }}>Village</div>
+                                        <div style={{ fontSize: 14, fontWeight: 600 }}>{student.village || '-'}</div>
+                                    </div>
                                 </div>
                             </div>
 
                             {/* Fee Summary Cards */}
                             <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 12 }}>💰 Fee Summary</h4>
-                            <div className="profile-2col-grid" style={{ display: 'grid', gap: 16, marginBottom: 24 }}>
+                            <div className="fee-summary-grid" style={{ 
+                                display: 'grid', 
+                                gridTemplateColumns: 'repeat(2, 1fr)', 
+                                gap: '12px', 
+                                marginBottom: 24 
+                            }}>
                                 {/* Tuition Card */}
-                                <div style={{
-                                    padding: 20, borderRadius: 14,
-                                    background: 'linear-gradient(135deg, #eff6ff, #dbeafe)',
-                                    border: '1px solid #bfdbfe'
-                                }}>
-                                    <div style={{ fontSize: 12, color: '#3b82f6', fontWeight: 700, marginBottom: 8 }}>🎓 TUITION FEE</div>
+                                <motion.div 
+                                    whileHover={{ scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
+                                    onClick={() => setActiveTab('tuition')}
+                                    style={{
+                                        padding: 20, borderRadius: 14,
+                                        background: 'linear-gradient(135deg, #eff6ff, #dbeafe)',
+                                        border: '1px solid #bfdbfe',
+                                        cursor: 'pointer',
+                                        gridColumn: 'span 2'
+                                    }}
+                                >
+                                    <div style={{ fontSize: 12, color: '#3b82f6', fontWeight: 700, marginBottom: 8 }}>🎓 SCHOOL FEE</div>
                                     <div style={{ fontSize: 28, fontWeight: 800, color: '#1e40af' }}>{formatCurrency(tuitionTotal)}</div>
                                     <ProgressBar percent={tuitionPercent} color="#3b82f6" />
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 12 }}>
-                                        <span style={{ color: '#22c55e', fontWeight: 700 }}>Paid: {formatCurrency(tuitionPaid)}</span>
-                                        <span style={{ color: tuitionPending > 0 ? '#ef4444' : '#22c55e', fontWeight: 700 }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, fontSize: 'min(12px, 3vw)', fontWeight: 700 }}>
+                                        <span style={{ color: '#22c55e' }}>Paid: {formatCurrency(tuitionPaid)}</span>
+                                        <span style={{ color: tuitionPending > 0 ? '#ef4444' : '#22c55e' }}>
                                             Due: {formatCurrency(tuitionPending)}
                                         </span>
                                     </div>
-                                </div>
+                                </motion.div>
 
                                 {/* Book Card */}
-                                <div style={{
-                                    padding: 20, borderRadius: 14,
-                                    background: 'linear-gradient(135deg, #fefce8, #fef9c3)',
-                                    border: '1px solid #fde68a'
-                                }}>
+                                <motion.div 
+                                    whileHover={{ scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
+                                    onClick={() => setActiveTab('books')}
+                                    style={{
+                                        padding: 20, borderRadius: 14,
+                                        background: 'linear-gradient(135deg, #fefce8, #fef9c3)',
+                                        border: '1px solid #fde68a',
+                                        cursor: 'pointer'
+                                    }}
+                                >
                                     <div style={{ fontSize: 12, color: '#ca8a04', fontWeight: 700, marginBottom: 8 }}>📚 BOOK FEE</div>
                                     <div style={{ fontSize: 28, fontWeight: 800, color: '#92400e' }}>{formatCurrency(bookTotal)}</div>
                                     <ProgressBar percent={bookPercent} color="#eab308" />
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 12 }}>
-                                        <span style={{ color: '#22c55e', fontWeight: 700 }}>Paid: {formatCurrency(bookPaid)}</span>
-                                        <span style={{ color: bookPending > 0 ? '#ef4444' : '#22c55e', fontWeight: 700 }}>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 10, fontSize: 'min(11px, 2.8vw)', fontWeight: 700, gap: 4 }}>
+                                        <span style={{ color: '#22c55e' }}>Paid: {formatCurrency(bookPaid)}</span>
+                                        <span style={{ color: bookPending > 0 ? '#ef4444' : '#22c55e' }}>
                                             Due: {formatCurrency(bookPending)}
                                         </span>
                                     </div>
-                                </div>
+                                </motion.div>
+
+                                {/* Others Card */}
+                                <motion.div 
+                                    whileHover={{ scale: 1.02 }}
+                                    whileTap={{ scale: 0.98 }}
+                                    onClick={() => setActiveTab('others')}
+                                    style={{
+                                        padding: 20, borderRadius: 14,
+                                        background: 'linear-gradient(135deg, #f1f5f9, #e2e8f0)',
+                                        border: '1px solid #cbd5e1',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    <div style={{ fontSize: 12, color: '#475569', fontWeight: 700, marginBottom: 8 }}>🏷️ OTHER FEES</div>
+                                    <div style={{ fontSize: 28, fontWeight: 800, color: '#1e293b' }}>{formatCurrency(othersPaid)}</div>
+                                    <div style={{ width: '100%', height: 8, background: '#cbd5e1', borderRadius: 8, marginTop: 10 }} />
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 10, fontSize: 'min(11px, 2.8vw)', fontWeight: 700, gap: 4 }}>
+                                        <span style={{ color: '#22c55e' }}>Collected: {formatCurrency(othersPaid)}</span>
+                                        <span style={{ color: '#6b7280' }}>
+                                            {othersPayments.length} Pay
+                                        </span>
+                                    </div>
+                                </motion.div>
                             </div>
 
                             {/* Recent Payments */}
@@ -227,11 +276,11 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
                                         }}>
                                             <div style={{
                                                 width: 36, height: 36, borderRadius: 10,
-                                                background: p.feeType === 'book' ? '#fef9c3' : '#dbeafe',
+                                                background: p.feeType === 'book' ? '#fef9c3' : p.feeType === 'tuition' || !p.feeType ? '#dbeafe' : '#f1f5f9',
                                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                                 fontSize: 16
                                             }}>
-                                                {p.feeType === 'book' ? '📚' : '🎓'}
+                                                {p.feeType === 'book' ? '📚' : p.feeType === 'tuition' || !p.feeType ? '🎓' : '🏷️'}
                                             </div>
                                             <div style={{ flex: 1 }}>
                                                 <div style={{ fontSize: 13, fontWeight: 600 }}>
@@ -261,7 +310,7 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
                     {activeTab === 'tuition' && (
                         <>
                             <div style={{ marginBottom: 16 }}>
-                                <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 4 }}>Tuition Fee Progress</div>
+                                <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 4 }}>School Fee Progress</div>
                                 <div style={{ fontSize: 24, fontWeight: 800, color: '#1e40af' }}>
                                     {formatCurrency(tuitionPaid)} <span style={{ fontSize: 14, fontWeight: 500, color: '#9ca3af' }}>/ {formatCurrency(tuitionTotal)}</span>
                                 </div>
@@ -269,7 +318,7 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
                                 <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>{tuitionPercent}% completed</div>
                             </div>
                             {tuitionPayments.length === 0 ? (
-                                <div style={{ textAlign: 'center', padding: 30, color: '#9ca3af' }}>No tuition payments yet</div>
+                                <div style={{ textAlign: 'center', padding: 30, color: '#9ca3af' }}>No school fee payments yet</div>
                             ) : (
                                 <div className="table-container">
                                     <table>
@@ -337,6 +386,57 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
                         </>
                     )}
 
+                    {/* --- OTHERS TAB --- */}
+                    {activeTab === 'others' && (
+                        <>
+                            <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <div>
+                                    <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 4 }}>Total Others Collected</div>
+                                    <div style={{ fontSize: 24, fontWeight: 800, color: '#475569' }}>
+                                        {formatCurrency(othersPayments.reduce((sum, p) => sum + p.amount, 0))}
+                                    </div>
+                                </div>
+                                <div className="badge" style={{ background: '#f1f5f9', color: '#475569', padding: '8px 12px' }}>
+                                    Categorized Payments
+                                </div>
+                            </div>
+                            {othersPayments.length === 0 ? (
+                                <div style={{ textAlign: 'center', padding: 30, color: '#9ca3af' }}>No other fee payments yet</div>
+                            ) : (
+                                <div className="table-container">
+                                    <table>
+                                        <thead>
+                                            <tr><th>Type</th><th>Amount</th><th>Date</th><th>Receipt</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {othersPayments.map((p, i) => (
+                                                <tr key={i}>
+                                                    <td>
+                                                        <span className="badge" style={{ 
+                                                            textTransform: 'capitalize', 
+                                                            background: 'rgba(71, 85, 105, 0.1)', 
+                                                            color: '#475569',
+                                                            fontSize: 11
+                                                        }}>
+                                                            {(p.feeType || '').replace('_', ' ')}
+                                                        </span>
+                                                    </td>
+                                                    <td style={{ fontWeight: 700, color: '#22c55e' }}>{formatCurrency(p.amount)}</td>
+                                                    <td style={{ fontSize: 12 }}>{formatDate(p.paymentDate)}</td>
+                                                    <td>
+                                                        <button className="btn btn-secondary btn-sm" onClick={() => handlePrint(p)} style={{ fontSize: 12 }}>
+                                                            <MdDownload />
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </>
+                    )}
+
                     {/* --- TIMELINE TAB --- */}
                     {activeTab === 'timeline' && (
                         <div>
@@ -364,9 +464,9 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
                                             <div style={{
                                                 position: 'absolute', left: -26, top: 6,
                                                 width: 12, height: 12, borderRadius: '50%',
-                                                background: p.feeType === 'book' ? '#eab308' : '#3b82f6',
+                                                background: p.feeType === 'book' ? '#eab308' : p.feeType === 'tuition' || !p.feeType ? '#3b82f6' : '#64748b',
                                                 border: '2px solid #fff',
-                                                boxShadow: '0 0 0 2px ' + (p.feeType === 'book' ? '#fde68a' : '#bfdbfe')
+                                                boxShadow: '0 0 0 2px ' + (p.feeType === 'book' ? '#fde68a' : p.feeType === 'tuition' || !p.feeType ? '#bfdbfe' : '#e2e8f0')
                                             }} />
                                             <div style={{
                                                 padding: '12px 16px', borderRadius: 12,
@@ -380,10 +480,12 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
                                                         </span>
                                                         <span className="badge" style={{
                                                             marginLeft: 8, fontSize: 10,
-                                                            background: p.feeType === 'book' ? '#fef9c3' : '#dbeafe',
-                                                            color: p.feeType === 'book' ? '#92400e' : '#1e40af'
+                                                            background: p.feeType === 'book' ? '#fef9c3' : p.feeType === 'tuition' || !p.feeType ? '#dbeafe' : '#f1f5f9',
+                                                            color: p.feeType === 'book' ? '#92400e' : p.feeType === 'tuition' || !p.feeType ? '#1e40af' : '#475569'
                                                         }}>
-                                                            {p.feeType === 'book' ? '📚 Book' : '🎓 Tuition'}
+                                                            {p.feeType === 'book' ? '📚 Book' : 
+                                                             p.feeType === 'tuition' || !p.feeType ? '🎓 School Fee' : 
+                                                             `🏷️ ${(p.feeType || '').replace('_', ' ').toUpperCase()}`}
                                                         </span>
                                                     </div>
                                                     <button className="btn btn-secondary btn-sm" onClick={() => handlePrint(p)} style={{ fontSize: 12, padding: '2px 8px' }}>
@@ -403,10 +505,7 @@ export default function StudentProfile({ student, settings, onClose }: StudentPr
                     )}
                 </div>
 
-                {/* Footer */}
-                <div className="modal-footer">
-                    <button className="btn btn-secondary" onClick={onClose}>Close</button>
-                </div>
+
             </motion.div>
         </div>
     );

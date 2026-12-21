@@ -27,9 +27,9 @@ export default function PromoteModal({
     return (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !promoteLoading && onClose()}>
             <div className="modal" style={{ maxWidth: 500 }}>
-                <div className="modal-header" style={{ background: 'linear-gradient(135deg,#f59e0b,#d97706)', borderRadius: '12px 12px 0 0' }}>
-                    <h3 style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>🎓 Promote Students</h3>
-                    <button className="btn-close" style={{ color: '#fff' }} onClick={onClose} disabled={promoteLoading}><MdClose /></button>
+                <div className="modal-header">
+                    <h3>🎓 Promote Students</h3>
+                    <button className="btn-close" onClick={onClose} disabled={promoteLoading}><MdClose /></button>
                 </div>
                 <div className="modal-body">
                     {promoteResult ? (
@@ -86,18 +86,18 @@ export default function PromoteModal({
                         </div>
                     )}
                 </div>
-                <div className="modal-footer">
-                    <button className="btn btn-secondary" onClick={onClose} disabled={promoteLoading}>
-                        {promoteResult ? 'Close' : 'Cancel'}
-                    </button>
-                    {!promoteResult && (
+                {!promoteResult && (
+                    <div className="modal-footer">
+                        <button className="btn btn-secondary" onClick={onClose} disabled={promoteLoading}>
+                            Cancel
+                        </button>
                         <button className="btn" disabled={promoteLoading || promoteForm.fromYear === promoteForm.toYear}
                             style={{ background: 'linear-gradient(135deg,#f59e0b,#d97706)', color: '#fff' }}
                             onClick={onPromote}>
                             {promoteLoading ? '⏳ Processing...' : '🎓 Confirm & Promote'}
                         </button>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
         </div>
     );

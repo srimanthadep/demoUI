@@ -94,6 +94,7 @@ export interface DemoStudent {
     pendingAmount: number; paymentStatus: string;
     academicYear: string; isActive: boolean;
     payments: any[]; bookPayments: any[];
+    feePayments?: any[]; village?: string; transferInfo?: any;
 }
 
 const classData = [
@@ -192,6 +193,8 @@ classData.forEach(({ cls, count, fee, book }) => {
             academicYear: '2025-26',
             isActive: true,
             payments,
+            feePayments: payments,
+            village: 'Chityala',
             bookPayments: totalBookPaid > 0 ? [{
                 _id: uid(),
                 amount: book,

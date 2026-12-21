@@ -1,5 +1,6 @@
 import React from 'react';
 import { MdClose } from 'react-icons/md';
+import CustomSelect from '../CustomSelect';
 
 interface EditPaymentModalProps {
     show: any;
@@ -63,7 +64,23 @@ export default function EditPaymentModal({
                                 </select>
                             </div>
                             <div className="form-group">
-                                <label className="form-label">Fee Receipt Change</label>
+                                <label className="form-label">Fee Type</label>
+                                <CustomSelect 
+                                    value={editForm.feeType || 'tuition'}
+                                    onChange={val => onFormChange({ ...editForm, feeType: val })}
+                                    options={[
+                                        { label: 'School Fee', value: 'tuition' },
+                                        { label: 'Book Fee', value: 'book' },
+                                        { label: 'Dairy', value: 'dairy' },
+                                        { label: 'ID Card', value: 'idcard' },
+                                        { label: 'Van/Bus', value: 'van_bus' },
+                                        { label: 'School Uniform', value: 'uniform' },
+                                        { label: 'Others', value: 'others' }
+                                    ]}
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label className="form-label">Note / Receipt No.</label>
                                 <input className="form-control"
                                     value={editForm.remarks}
                                     onChange={e => onFormChange({ ...editForm, remarks: e.target.value })}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MdPayment, MdReceiptLong, MdHistory, MdDateRange, MdEdit, MdDelete } from 'react-icons/md';
+import { MdPayment, MdHistory, MdDateRange, MdEdit, MdDelete } from 'react-icons/md';
+import { FaWhatsapp } from 'react-icons/fa';
 import { formatCurrency, formatDate } from '../../utils/pdfUtils';
 import { Staff } from '../../types';
 import Skeleton from '../Skeleton';
@@ -11,11 +12,11 @@ interface StaffCardsProps {
     onEdit: (s: Staff) => void;
     onDelete: (s: Staff) => void;
     onPaySalary: (s: Staff) => void;
-    downloadLatestPayslip: (s: Staff) => void;
     onViewHistory: (s: Staff) => void;
     onViewLeaves: (s: Staff) => void;
     getStatus: (s: Staff) => string;
     roleDisplay: (r: string) => string;
+    onWhatsApp?: (s: Staff) => void;
 }
 
 function getInitials(name: string): string {
@@ -30,11 +31,11 @@ export default function StaffCards({
     onEdit,
     onDelete,
     onPaySalary,
-    downloadLatestPayslip,
     onViewHistory,
     onViewLeaves,
     getStatus,
     roleDisplay,
+    onWhatsApp,
 }: StaffCardsProps) {
     if (isLoading) {
         return (
@@ -127,14 +128,6 @@ export default function StaffCards({
                                     <button className="btn btn-icon btn-secondary" title="Pay Salary" onClick={() => onPaySalary(s)} style={{ color: '#10b981' }}>
                                         <MdPayment />
                                     </button>
-                                    <button
-                                        className="btn btn-icon btn-secondary"
-                                        title="Download Latest Payslip"
-                                        style={{ color: '#3b82f6', opacity: s.totalSalaryPaid > 0 ? 1 : 0.35, cursor: s.totalSalaryPaid > 0 ? 'pointer' : 'default' }}
-                                        onClick={() => s.totalSalaryPaid > 0 && downloadLatestPayslip(s)}
-                                    >
-                                        <MdReceiptLong />
-                                    </button>
                                     <button className="btn btn-icon btn-secondary" title="Salary History" onClick={() => onViewHistory(s)} style={{ color: '#f59e0b' }}>
                                         <MdHistory />
                                     </button>
@@ -147,6 +140,11 @@ export default function StaffCards({
                                     <button className="btn btn-icon btn-secondary" title="Delete" onClick={() => onDelete(s)} style={{ color: '#ef4444' }}>
                                         <MdDelete />
                                     </button>
+                                    {onWhatsApp && (
+                                        <button className="btn btn-icon btn-secondary" title="WhatsApp Notification" onClick={() => onWhatsApp(s)} style={{ color: '#25D366' }}>
+                                            <FaWhatsapp />
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </motion.div>

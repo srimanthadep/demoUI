@@ -1,5 +1,6 @@
 import React from 'react';
 import { MdHistory, MdClose, MdDownload, MdEdit, MdDelete } from 'react-icons/md';
+import { FaWhatsapp } from 'react-icons/fa';
 import { formatCurrency, formatDate } from '../../utils/pdfUtils';
 import { Student, PaymentHistoryResponse } from '../../types';
 
@@ -12,6 +13,7 @@ interface PaymentHistoryModalProps {
     onDownload: (student: Student, payment: any, settings: any) => void;
     onEdit: (payment: any) => void;
     onDelete: (id: string) => void;
+    onWhatsApp?: (student: Student, paymentId: string) => void;
 }
 
 export default function PaymentHistoryModal({
@@ -22,7 +24,8 @@ export default function PaymentHistoryModal({
     onClose,
     onDownload,
     onEdit,
-    onDelete
+    onDelete,
+    onWhatsApp
 }: PaymentHistoryModalProps) {
     if (!show) return null;
 
@@ -66,6 +69,7 @@ export default function PaymentHistoryModal({
                                                 <th>Mode</th>
                                                 <th>Fee Receipt Change</th>
                                                 <th>Download</th>
+                                                <th>WhatsApp</th>
                                                 {isOwner && (
                                                     <>
                                                         <th>Edit</th>
@@ -79,7 +83,9 @@ export default function PaymentHistoryModal({
                                                 <tr key={i}>
                                                     <td><code style={{ fontSize: 12, color: '#1a237e' }}>{p.receiptNo || '-'}</code></td>
                                                     <td style={{ fontWeight: 700, color: '#43a047' }}>{formatCurrency(p.amount)}</td>
-                                                    <td style={{ textTransform: 'capitalize', fontSize: 12, fontWeight: 600 }}>{p.feeType || 'tuition'}</td>
+                                                    <td style={{ textTransform: 'capitalize', fontSize: 12, fontWeight: 600 }}>
+                                                        {(p.feeType || 'tuition').replace('_', ' ')}
+                                                    </td>
                                                     <td style={{ fontSize: 13 }}>{formatDate(p.paymentDate)}</td>
                                                     <td style={{ textTransform: 'capitalize', fontSize: 12 }}>{p.paymentMode}</td>
                                                     <td style={{ fontSize: 12, color: '#6b7280' }}>{p.remarks || '-'}</td>
@@ -87,6 +93,13 @@ export default function PaymentHistoryModal({
                                                         <button className="btn btn-secondary btn-sm" title="Download Receipt"
                                                             onClick={() => onDownload(show, p, settings)}>
                                                             <MdDownload />
+                                                        </button>
+                                                    </td>
+                                                    <td>
+                                                        <button className="btn btn-secondary btn-sm" title="Resend via WhatsApp"
+                                                            style={{ color: '#25D366' }}
+                                                            onClick={() => onWhatsApp && onWhatsApp(show, p._id)}>
+                                                            <FaWhatsapp />
                                                         </button>
                                                     </td>
                                                     {isOwner && (
@@ -124,8 +137,7 @@ export default function PaymentHistoryModal({
                         <div className="loading-spinner"><div className="spinner" /></div>
                     )}
                 </div>
-                <div className="modal-footer">
-                    <button className="btn btn-secondary" onClick={onClose}>Close</button>
+                <div className="modal-footer" style={{ borderTop: 'none', padding: '0 28px 20px' }}>
                 </div>
             </div>
         </div>

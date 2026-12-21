@@ -14,10 +14,60 @@ const TABS = [
     { key: 'pending', label: '⚠️ Pending Fees', icon: MdWarning },
     { key: 'monthly', label: '📈 Monthly Report', icon: MdTrendingUp },
     { key: 'salary', label: '💰 Salary Report', icon: MdPeople },
-];
+] as const;
+
+type TabKey = (typeof TABS)[number]['key'];
+
+interface ClasswiseReportItem {
+    class: string;
+    totalStudents: number;
+    totalFee: number;
+    totalCollected: number;
+    totalPending: number;
+    paidCount: number;
+    partialCount: number;
+    unpaidCount: number;
+}
+
+interface PendingStudent {
+    _id: string;
+    studentId: string;
+    name: string;
+    academicYear: string;
+    class: string;
+    rollNo: string;
+    parentPhone: string;
+    totalFee: number;
+    totalPaid: number;
+    pendingAmount: number;
+    paymentStatus: string;
+}
+
+interface MonthlyReportItem {
+    month: string;
+    income: number;
+    expense: number;
+    net: number;
+}
+
+interface StaffReportItem {
+    _id: string;
+    staffId: string;
+    name: string;
+    qualification: string;
+    role: string;
+    monthlySalary: number;
+    totalSalaryPaid: number;
+    payments: any[];
+}
+
+interface DashboardStats {
+    studentsFullyPaid: number;
+    collectionRate: number;
+}
 
 export default function ReportsPage() {
-    const [activeTab, setActiveTab] = useState('classwise');
+    const [activeTab, setActiveTab] = useState<TabKey>('classwise');
     const [classFilter, setClassFilter] = useState('');
     const [page, setPage] = useState(1);
 
@@ -50,6 +100,8 @@ export default function ReportsPage() {
             }
             else if (activeTab === 'monthly') res = await API.get('/reports/monthly');
             else if (activeTab === 'salary') res = await API.get('/reports/salary');
+
+            if (!res) return null;
             return res.data;
         }
     });
@@ -58,7 +110,7 @@ export default function ReportsPage() {
 
     const renderClasswise = () => {
         if (!data?.report) return null;
-        const chartData = data.report.map(r => ({
+        const chartData = (data.report as ClasswiseReportItem[]).map((r: ClasswiseReportItem) => ({
             class: r.class, collected: r.totalCollected, pending: r.totalPending, students: r.totalStudents
         }));
 
@@ -67,17 +119,17 @@ export default function ReportsPage() {
                 <div className="stats-grid" style={{ marginBottom: 24 }}>
                     <div className="stat-card glass-blue">
                         <div className="stat-icon"><MdSchool /></div>
-                        <div className="stat-value">{data.report.reduce((s, r) => s + r.totalStudents, 0)}</div>
+                        <div className="stat-value">{(data.report as ClasswiseReportItem[]).reduce((s: number, r: ClasswiseReportItem) => s + r.totalStudents, 0)}</div>
                         <div className="stat-label">Total Students</div>
                     </div>
                     <div className="stat-card glass-green">
                         <div className="stat-icon">💰</div>
-                        <div className="stat-value">{formatCurrency(data.report.reduce((s, r) => s + r.totalCollected, 0))}</div>
+                        <div className="stat-value">{formatCurrency((data.report as ClasswiseReportItem[]).reduce((s: number, r: ClasswiseReportItem) => s + r.totalCollected, 0))}</div>
                         <div className="stat-label">Total Collected</div>
                     </div>
                     <div className="stat-card glass-red">
                         <div className="stat-icon">⚠️</div>
-                        <div className="stat-value">{formatCurrency(data.report.reduce((s, r) => s + r.totalPending, 0))}</div>
+                        <div className="stat-value">{formatCurrency((data.report as ClasswiseReportItem[]).reduce((s: number, r: ClasswiseReportItem) => s + r.totalPending, 0))}</div>
                         <div className="stat-label">Total Pending</div>
                     </div>
                 </div>
@@ -89,7 +141,7 @@ export default function ReportsPage() {
                     <div className="card-body" style={{ padding: '0 24px 24px' }}>
                         <div className="chart-container" style={{ height: 320 }}>
                             <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
+                                <BarChart data={chartData} margin={{ top: 20, right: 30, left: 0, bottom: 12 }}>
                                     <defs>
                                         <linearGradient id="colorCollected" x1="0" y1="0" x2="0" y2="1">
                                             <stop offset="5%" stopColor="#10b981" stopOpacity={0.8} />
@@ -104,12 +156,13 @@ export default function ReportsPage() {
                                     <XAxis dataKey="class" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
                                     <YAxis width={50} axisLine={false} tickLine={false} tickFormatter={v => `₹${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 11, fill: '#64748b' }} />
                                     <Tooltip
+                                        cursor={false}
                                         contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                                        formatter={v => formatCurrency(v)}
+                                        formatter={(v: any) => formatCurrency(v)}
                                     />
-                                    <Legend iconType="circle" />
-                                    <Bar dataKey="collected" name="Collected" fill="#10b981" radius={[6, 6, 0, 0]} barSize={24} />
-                                    <Bar dataKey="pending" name="Pending" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={24} />
+                                    <Legend iconType="circle" wrapperStyle={{ paddingTop: 10 }} />
+                                    <Bar dataKey="collected" name="Collected" fill="#10b981" radius={[6, 6, 0, 0]} barSize={24} activeBar={{ fillOpacity: 0.8 }} />
+                                    <Bar dataKey="pending" name="Pending" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={24} activeBar={{ fillOpacity: 0.8 }} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
@@ -131,7 +184,7 @@ export default function ReportsPage() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {data.report.map((r, idx) => (
+                                {(data.report as ClasswiseReportItem[]).map((r: ClasswiseReportItem, idx: number) => (
                                     <tr key={r.class} className="hover-lift">
                                         <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{r.class}</td>
                                         <td>{r.totalStudents}</td>
@@ -210,7 +263,7 @@ export default function ReportsPage() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {(data.pendingStudents || []).map((s, idx) => (
+                                {(data.pendingStudents as PendingStudent[] || []).map((s: PendingStudent, idx: number) => (
                                     <motion.tr
                                         key={s._id}
                                         initial={{ opacity: 0 }} animate={{ opacity: 1 }}
@@ -257,17 +310,17 @@ export default function ReportsPage() {
                 <div className="stats-grid" style={{ gap: 20, marginBottom: 24 }}>
                     <div className="stat-card glass-green">
                         <div className="stat-icon">📥</div>
-                        <div className="stat-value">{formatCurrency(data.report.reduce((s, r) => s + r.income, 0))}</div>
+                        <div className="stat-value">{formatCurrency((data.report as MonthlyReportItem[]).reduce((s: number, r: MonthlyReportItem) => s + r.income, 0))}</div>
                         <div className="stat-label">Total Fee Income</div>
                     </div>
                     <div className="stat-card glass-red">
                         <div className="stat-icon">📤</div>
-                        <div className="stat-value">{formatCurrency(data.report.reduce((s, r) => s + r.expense, 0))}</div>
+                        <div className="stat-value">{formatCurrency((data.report as MonthlyReportItem[]).reduce((s: number, r: MonthlyReportItem) => s + r.expense, 0))}</div>
                         <div className="stat-label">Total Salary Expense</div>
                     </div>
                     <div className="stat-card glass-blue">
                         <div className="stat-icon">🏦</div>
-                        <div className="stat-value">{formatCurrency(data.report.reduce((s, r) => s + r.net, 0))}</div>
+                        <div className="stat-value">{formatCurrency((data.report as MonthlyReportItem[]).reduce((s: number, r: MonthlyReportItem) => s + r.net, 0))}</div>
                         <div className="stat-label">Net Operating Balance</div>
                     </div>
                 </div>
@@ -279,7 +332,7 @@ export default function ReportsPage() {
                     <div className="card-body" style={{ padding: '0 24px 24px' }}>
                         <div className="chart-container" style={{ height: 320 }}>
                             <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                                <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 12 }}>
                                     <defs>
                                         <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
                                             <stop offset="5%" stopColor="#10b981" stopOpacity={0.1} />
@@ -294,10 +347,11 @@ export default function ReportsPage() {
                                     <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                                     <YAxis width={50} axisLine={false} tickLine={false} tickFormatter={v => `₹${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 11, fill: '#64748b' }} />
                                     <Tooltip
+                                        cursor={false}
                                         contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                                        formatter={v => formatCurrency(v)}
+                                        formatter={(v: any) => formatCurrency(v)}
                                     />
-                                    <Legend iconType="circle" />
+                                    <Legend iconType="circle" wrapperStyle={{ paddingTop: 10 }} />
                                     <Area type="monotone" dataKey="income" name="Fee Income" stroke="#10b981" fillOpacity={1} fill="url(#colorIncome)" strokeWidth={3} />
                                     <Area type="monotone" dataKey="expense" name="Salary Expense" stroke="#ef4444" fillOpacity={1} fill="url(#colorExpense)" strokeWidth={3} />
                                 </AreaChart>
@@ -313,7 +367,7 @@ export default function ReportsPage() {
                                 <tr><th>Month</th><th>Income (Received)</th><th>Expense (Paid)</th><th>Net Profit/Loss</th></tr>
                             </thead>
                             <tbody>
-                                {data.report.map((r, i) => (
+                                {(data.report as MonthlyReportItem[]).map((r: MonthlyReportItem, i: number) => (
                                     <tr key={i} className="hover-lift">
                                         <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{r.month}</td>
                                         <td style={{ color: '#10b981', fontWeight: 700 }}>{formatCurrency(r.income)}</td>
@@ -356,7 +410,7 @@ export default function ReportsPage() {
                                 <tr><th>ID</th><th>Staff Name</th><th>Designation</th><th>Monthly Salary</th><th>Total Paid</th><th>Slip Count</th></tr>
                             </thead>
                             <tbody>
-                                {(data.staff || []).map(s => (
+                                {(data.staff as StaffReportItem[] || []).map((s: StaffReportItem) => (
                                     <tr key={s._id} className="hover-lift">
                                         <td><code style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 700 }}>{s.staffId}</code></td>
                                         <td>
@@ -385,10 +439,15 @@ export default function ReportsPage() {
         );
     };
 
-    const renderers = { classwise: renderClasswise, pending: renderPending, monthly: renderMonthly, salary: renderSalary };
+    const renderers: Record<TabKey, () => React.ReactNode> = {
+        classwise: renderClasswise,
+        pending: renderPending,
+        monthly: renderMonthly,
+        salary: renderSalary
+    };
 
     return (
-        <div style={{ maxWidth: 1200, margin: '0 auto' }}>
+        <div className="reports-page" style={{ maxWidth: 1200, margin: '0 auto' }}>
             {dashboardStats && (
                 <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="stats-grid" style={{ marginBottom: 24, gap: 20 }}>
                     <div className="stat-card glass-green">

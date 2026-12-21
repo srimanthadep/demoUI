@@ -5,8 +5,32 @@ import { useAuth } from '../context/AuthContext';
 import {
     MdAdd, MdEdit, MdSecurity, MdClose, MdAdminPanelSettings,
     MdLockOutline, MdDelete, MdRestore, MdUndo, MdPeople,
-    MdHistory, MdShield, MdVerifiedUser, MdFilterList, MdDownload, MdTimeline
+    MdHistory, MdShield, MdVerifiedUser, MdFilterList, MdDownload, MdTimeline,
+    MdEmail, MdBackup, MdBuild, MdStorage
 } from 'react-icons/md';
+import { User } from '../types';
+
+interface DeletedHistoryRecord {
+    _id: string;
+    description: string;
+    recordType: string;
+    entityName: string;
+    deletedAt: string;
+    performedBy: { name: string; email: string };
+    deletedData: any;
+    reverted: boolean;
+}
+
+interface ActivityLog {
+    _id: string;
+    action: string;
+    module: string;
+    description: string;
+    performedBy?: { name: string; email: string };
+    ipAddress?: string;
+    details?: any;
+    createdAt: string;
+}
 
 const S = {
     page: {
@@ -22,7 +46,7 @@ const S = {
         padding: 'clamp(12px, 4vw, 20px) clamp(16px, 4vw, 28px)',
         marginBottom: 24,
         display: 'flex',
-        flexWrap: 'wrap',
+        flexWrap: 'wrap' as React.CSSProperties['flexWrap'],
         alignItems: 'center',
         justifyContent: 'space-between',
         boxShadow: '0 4px 20px rgba(28,35,47,0.25)',
@@ -45,12 +69,12 @@ const S = {
     },
     /* ── Stats row ── */
     statsRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 16, marginBottom: 24 },
-    statCard: (accent) => ({
+    statCard: (accent: string): React.CSSProperties => ({
         background: '#fff', borderRadius: 12, padding: 'clamp(12px, 4vw, 20px) clamp(16px, 4vw, 24px)',
         boxShadow: '0 2px 8px rgba(0,0,0,0.06)', borderLeft: `4px solid ${accent}`,
         display: 'flex', alignItems: 'center', gap: 16,
     }),
-    statIcon: (accent) => ({
+    statIcon: (accent: string): React.CSSProperties => ({
         width: 44, height: 44, borderRadius: 10,
         background: accent + '18', display: 'flex', alignItems: 'center',
         justifyContent: 'center', fontSize: 22, color: accent,
@@ -63,11 +87,11 @@ const S = {
         padding: '0 12px', marginBottom: 20,
         boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
         display: 'flex', gap: 4,
-        overflowX: 'auto',
-        msOverflowStyle: 'none',
-        scrollbarWidth: 'none',
+        overflowX: 'auto' as React.CSSProperties['overflowX'],
+        msOverflowStyle: 'none' as React.CSSProperties['msOverflowStyle'],
+        scrollbarWidth: 'none' as React.CSSProperties['scrollbarWidth'],
     },
-    tab: (active) => ({
+    tab: (active: boolean): React.CSSProperties => ({
         padding: '14px 16px', background: 'none', border: 'none', cursor: 'pointer',
         fontWeight: 600, fontSize: 13, fontFamily: 'inherit',
         borderBottom: active ? '3px solid #7267ef' : '3px solid transparent',
@@ -79,25 +103,26 @@ const S = {
     /* ── Card ── */
     card: {
         background: '#fff', borderRadius: 12,
-        boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'hidden',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.06)', overflow: 'visible',
     },
     cardHeader: {
         padding: 'clamp(12px, 3vw, 16px) clamp(16px, 4vw, 24px)',
         display: 'flex',
         justifyContent: 'space-between',
-        flexWrap: 'wrap',
+        flexWrap: 'wrap' as React.CSSProperties['flexWrap'],
         alignItems: 'center',
         borderBottom: '1px solid #edf2f7',
         gap: 12
     },
     cardTitle: { fontSize: 15, fontWeight: 700, color: '#1c232f', margin: 0, display: 'flex', alignItems: 'center', gap: 8 },
     /* ── Table ── */
-    table: { width: '100%', borderCollapse: 'collapse' },
+    table: { width: '100%', borderCollapse: 'collapse' as React.CSSProperties['borderCollapse'] },
     th: {
-        padding: '11px 16px', textAlign: 'left',
+        padding: '12px 16px', textAlign: 'left' as React.CSSProperties['textAlign'],
         fontSize: 11, fontWeight: 700, color: '#8996a4',
         textTransform: 'uppercase', letterSpacing: '0.06em',
         background: '#f8f9fc', borderBottom: '1px solid #edf2f7',
+        position: 'sticky' as React.CSSProperties['position'], top: 'var(--sticky-top)', zIndex: 10,
     },
     td: {
         padding: '13px 16px', fontSize: 13, color: '#3e4853',
@@ -140,7 +165,7 @@ const S = {
         color: '#ea4d4d', fontSize: 18, padding: 4, borderRadius: 6, display: 'flex',
     },
     /* ── Badges ── */
-    pill: (color, bg) => ({
+    pill: (color: string, bg: string): React.CSSProperties => ({
         display: 'inline-flex', alignItems: 'center', gap: 4,
         background: bg, color, borderRadius: 20, padding: '3px 10px',
         fontSize: 11, fontWeight: 700,
@@ -153,7 +178,7 @@ const S = {
     },
     /* ── Modal ── */
     overlay: {
-        position: 'fixed', inset: 0, background: 'rgba(28,35,47,0.55)',
+        position: 'fixed' as React.CSSProperties['position'], inset: 0, background: 'rgba(28,35,47,0.55)',
         zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center',
         backdropFilter: 'blur(3px)',
     },
@@ -173,7 +198,7 @@ const S = {
     label: { display: 'block', fontSize: 12, fontWeight: 700, color: '#5b6b79', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' },
     input: {
         width: '100%', border: '1px solid #dbe0e5', borderRadius: 8, padding: '9px 12px',
-        fontSize: 14, color: '#1c232f', background: '#f8f9fc', boxSizing: 'border-box',
+        fontSize: 14, color: '#1c232f', background: '#f8f9fc', boxSizing: 'border-box' as React.CSSProperties['boxSizing'],
         fontFamily: 'inherit', outline: 'none',
     },
     /* ── Reverted stamp ── */
@@ -183,25 +208,25 @@ const S = {
     },
 };
 
-const ROLE_COLORS = {
+const ROLE_COLORS: Record<string, [string, string]> = {
     owner: ['#7267ef', '#f0eeff'],
     admin: ['#e67e22', '#fef6ec'],
     staff: ['#3ec9d6', '#e8fafc'],
     student: ['#17c666', '#e5fcf1'],
 };
 
-function RolePill({ role }) {
+function RolePill({ role }: { role: User['role'] }) {
     const [c, bg] = ROLE_COLORS[role] || ['#8996a4', '#f0f3f8'];
     return <span style={S.pill(c, bg)}>{role}</span>;
 }
 
-function StatusBadge({ active }) {
+function StatusBadge({ active }: { active: boolean }) {
     return active
         ? <span style={S.pill('#17c666', '#e5fcf1')}>● Active</span>
         : <span style={S.pill('#ea4d4d', '#fde8e8')}>○ Inactive</span>;
 }
 
-const RECORD_TYPE_COLORS = {
+const RECORD_TYPE_COLORS: Record<string, [string, string]> = {
     User: ['#7267ef', '#f0eeff'],
     Student: ['#3ec9d6', '#e8fafc'],
     Staff: ['#e67e22', '#fef6ec'],
@@ -210,7 +235,7 @@ const RECORD_TYPE_COLORS = {
     Leave: ['#9b59b6', '#f5eeff'],
 };
 
-function TypeBadge({ type }) {
+function TypeBadge({ type }: { type: string }) {
     const [c, bg] = RECORD_TYPE_COLORS[type] || ['#8996a4', '#f0f3f8'];
     return <span style={S.pill(c, bg)}>{type}</span>;
 }
@@ -224,23 +249,24 @@ function getActionColors(action: string): [string, string] {
 
 export default function AdminPage() {
     const { user } = useAuth();
-    const [users, setUsers] = useState([]);
+    const [users, setUsers] = useState<User[]>([]);
     const [loading, setLoading] = useState(true);
     const [showAddForm, setShowAddForm] = useState(false);
     const [formLoading, setFormLoading] = useState(false);
-    const [newUserForm, setNewUserForm] = useState({ name: '', email: '', password: '', role: 'staff' });
-    const [showPasswordModal, setShowPasswordModal] = useState(null);
+    const [newUserForm, setNewUserForm] = useState<Record<string, string>>({ name: '', email: '', password: '', role: 'staff' });
+    const [showPasswordModal, setShowPasswordModal] = useState<User | null>(null);
     const [newPassword, setNewPassword] = useState('');
-    const [showEditForm, setShowEditForm] = useState(null);
-    const [editUserForm, setEditUserForm] = useState({ name: '', email: '' });
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(null);
+    const [showEditForm, setShowEditForm] = useState<Record<string, any> | null>(null);
+    const [editUserForm, setEditUserForm] = useState<Record<string, string>>({ name: '', email: '' });
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState<User | null>(null);
     const [activeTab, setActiveTab] = useState('users');
-    const [history, setHistory] = useState([]);
+    const [emailTestLoading, setEmailTestLoading] = useState(false);
+    const [history, setHistory] = useState<DeletedHistoryRecord[]>([]);
     const [loadingHistory, setLoadingHistory] = useState(false);
-    const [hoveredRow, setHoveredRow] = useState(null);
+    const [hoveredRow, setHoveredRow] = useState<string | null>(null);
 
     // Activity Logs state
-    const [activityLogs, setActivityLogs] = useState([]);
+    const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
     const [loadingLogs, setLoadingLogs] = useState(false);
     const [logFilters, setLogFilters] = useState({ action: '', module: '', startDate: '', endDate: '', search: '' });
     const [logPage, setLogPage] = useState(1);
@@ -250,7 +276,7 @@ export default function AdminPage() {
     const LOG_LIMIT = 50;
 
     useEffect(() => {
-        if (user?.email === 'srimanthadep@gmail.com') {
+        if (user?.role === 'owner') {
             fetchUsers();
             fetchHistory();
             if (activeTab === 'logs') fetchActivityLogs();
@@ -294,28 +320,35 @@ export default function AdminPage() {
     };
 
     const exportActivityLogs = async () => {
+        // Demo mode: export currently loaded dummy logs as CSV locally (no backend).
         try {
-            const params = new URLSearchParams();
-            if (logFilters.action) params.append('action', logFilters.action);
-            if (logFilters.module) params.append('module', logFilters.module);
-            if (logFilters.search) params.append('search', logFilters.search);
-            if (logFilters.startDate) params.append('startDate', logFilters.startDate);
-            if (logFilters.endDate) params.append('endDate', logFilters.endDate);
-            const token = localStorage.getItem('sfm_token');
-            const baseURL = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api';
-            const url = `${baseURL}/activity-logs/export?${params.toString()}`;
-            const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-            if (!response.ok) { toast.error('Export failed'); return; }
-            const blob = await response.blob();
+            const rows = [['Action','Module','Description','User','Date'],
+                ...activityLogs.map((l: any) => [l.action || '', l.module || '', (l.description || '').replace(/,/g, ';'), l.performedBy?.name || l.user?.name || '', l.createdAt || ''])];
+            const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
             a.download = 'activity-logs.csv';
             a.click();
             URL.revokeObjectURL(a.href);
+            toast.success('Demo: activity logs exported');
         } catch { toast.error('Export failed'); }
     };
 
-    const handleAddUser = async (e) => {
+    const handleTestEmail = async () => {
+        if (!window.confirm('Test backup email? This will create a backup and send it to your configured email address.')) return;
+        setEmailTestLoading(true);
+        toast.loading('Testing backup email...', { id: 'test-email' });
+        try {
+            const res = await API.post('/backup/test-email');
+            toast.success(res.data.message || 'Test email sent! Check your inbox and server console.', { id: 'test-email' });
+        } catch (err: any) {
+            toast.error(err.response?.data?.message || 'Test email failed. Check server console for details.', { id: 'test-email' });
+        } finally {
+            setEmailTestLoading(false);
+        }
+    };
+
+    const handleAddUser = async (e: React.FormEvent) => {
         e.preventDefault(); setFormLoading(true);
         try {
             await API.post('/auth/users', newUserForm);
@@ -323,50 +356,51 @@ export default function AdminPage() {
             setShowAddForm(false);
             setNewUserForm({ name: '', email: '', password: '', role: 'staff' });
             fetchUsers();
-        } catch (err) { toast.error(err.response?.data?.message || 'Failed to create user'); }
+        } catch (err: any) { toast.error(err.response?.data?.message || 'Failed to create user'); }
         finally { setFormLoading(false); }
     };
 
-    const handleRoleChange = async (userId, newRole) => {
+    const handleRoleChange = async (userId: string, newRole: string) => {
         try { await API.put(`/auth/users/${userId}/role`, { role: newRole }); toast.success('Role updated'); fetchUsers(); }
-        catch (err) { toast.error(err.response?.data?.message || 'Failed'); fetchUsers(); }
+        catch (err: any) { toast.error(err.response?.data?.message || 'Failed'); fetchUsers(); }
     };
 
-    const handleStatusToggle = async (userId, current) => {
+    const handleStatusToggle = async (userId: string, current: boolean) => {
         try { await API.put(`/auth/users/${userId}/status`, { isActive: !current }); toast.success(`User ${!current ? 'activated' : 'deactivated'}`); fetchUsers(); }
-        catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
+        catch (err: any) { toast.error(err.response?.data?.message || 'Failed'); }
     };
 
-    const handlePasswordReset = async (e) => {
+    const handlePasswordReset = async (e: React.FormEvent) => {
         e.preventDefault();
         if (newPassword.length < 6) return toast.error('Password must be at least 6 characters');
-        try { await API.put(`/auth/users/${showPasswordModal._id}/password`, { password: newPassword }); toast.success('Password updated'); setShowPasswordModal(null); setNewPassword(''); }
-        catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
+        try { await API.put(`/auth/users/${showPasswordModal?._id}/password`, { password: newPassword }); toast.success('Password updated'); setShowPasswordModal(null); setNewPassword(''); }
+        catch (err: any) { toast.error(err.response?.data?.message || 'Failed'); }
     };
 
-    const handleEditUser = async (e) => {
+    const handleEditUser = async (e: React.FormEvent) => {
         e.preventDefault(); setFormLoading(true);
-        try { await API.put(`/auth/users/${showEditForm._id}`, editUserForm); toast.success('User updated'); setShowEditForm(null); fetchUsers(); }
-        catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
+        try { await API.put(`/auth/users/${showEditForm?._id}`, editUserForm); toast.success('User updated'); setShowEditForm(null); fetchUsers(); }
+        catch (err: any) { toast.error(err.response?.data?.message || 'Failed'); }
         finally { setFormLoading(false); }
     };
 
     const handleDeleteUser = async () => {
-        try { await API.delete(`/auth/users/${showDeleteConfirm._id}`); toast.success('User deleted'); setShowDeleteConfirm(null); fetchUsers(); }
-        catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
+        try { await API.delete(`/auth/users/${showDeleteConfirm?._id}`); toast.success('User deleted'); setShowDeleteConfirm(null); fetchUsers(); }
+        catch (err: any) { toast.error(err.response?.data?.message || 'Failed'); }
     };
 
-    const handleRevertDelete = async (id) => {
+    const handleRevertDelete = async (id: string) => {
         try { await API.post(`/auth/deleted-history/${id}/revert`); toast.success('Record reverted successfully'); fetchHistory(); fetchUsers(); }
-        catch (err) { toast.error(err.response?.data?.message || 'Failed to revert record'); }
+        catch (err: any) { toast.error(err.response?.data?.message || 'Failed to revert record'); }
     };
 
-    const handleUndoRevert = async (id) => {
+    const handleUndoRevert = async (id: string) => {
         try { await API.post(`/auth/deleted-history/${id}/undo-revert`); toast.success('Revert undone successfully'); fetchHistory(); fetchUsers(); }
-        catch (err) { toast.error(err.response?.data?.message || 'Failed to undo revert'); }
+        catch (err: any) { toast.error(err.response?.data?.message || 'Failed to undo revert'); }
     };
 
-    const renderRecordDetails = ({ recordType, data }) => {
+    const renderRecordDetails = ({ recordType, deletedData }: { recordType: string, deletedData: any }) => {
+        const data = deletedData;
         if (!data) return <span style={{ color: '#8996a4' }}>—</span>;
         switch (recordType) {
             case 'Student': return <><div style={{ fontWeight: 700 }}>{data.name}</div><div style={{ fontSize: 11, color: '#8996a4' }}>Class: {data.class || '—'} · Roll: {data.rollNo || '—'}</div></>;
@@ -380,12 +414,12 @@ export default function AdminPage() {
     };
 
     /* Access denied */
-    if (user?.email !== 'srimanthadep@gmail.com') {
+    if (user?.role !== 'owner') {
         return (
             <div style={{ ...S.card, padding: 60, textAlign: 'center', marginTop: 40 }}>
                 <MdSecurity style={{ fontSize: 56, color: '#ea4d4d', marginBottom: 16 }} />
                 <h3 style={{ color: '#1c232f', marginBottom: 8 }}>Access Denied</h3>
-                <p style={{ color: '#8996a4', maxWidth: 360, margin: '0 auto' }}>This area is strictly restricted to the Super Admin.</p>
+                <p style={{ color: '#8996a4', maxWidth: 360, margin: '0 auto' }}>This area is strictly restricted to System Owners.</p>
             </div>
         );
     }
@@ -515,6 +549,12 @@ export default function AdminPage() {
                 <button style={S.tab(activeTab === 'logs')} onClick={() => setActiveTab('logs')}>
                     <MdTimeline /> Activity Logs
                 </button>
+                <button style={S.tab(activeTab === 'maintenance')} onClick={() => setActiveTab('maintenance')}>
+                    <MdBuild /> Maintenance
+                </button>
+                <button style={S.tab(activeTab === 'database')} onClick={() => setActiveTab('database')}>
+                    <MdStorage /> DB Console
+                </button>
             </div>
 
             {/* ── Content card ── */}
@@ -530,7 +570,7 @@ export default function AdminPage() {
                         {loading ? (
                             <div style={{ padding: 48, textAlign: 'center', color: '#8996a4' }}>Loading…</div>
                         ) : (
-                            <div style={{ overflowX: 'auto' }}>
+                            <div className="table-container">
                                 <table style={S.table}>
                                     <thead>
                                         <tr>
@@ -612,7 +652,7 @@ export default function AdminPage() {
                                 <p style={{ color: '#8996a4' }}>There is no deletion history recorded yet.</p>
                             </div>
                         ) : (
-                            <div style={{ overflowX: 'auto' }}>
+                            <div className="table-container">
                                 <table style={S.table}>
                                     <thead>
                                         <tr>
@@ -654,6 +694,72 @@ export default function AdminPage() {
                             </div>
                         )}
                     </>
+                ) : activeTab === 'maintenance' ? (
+                    <div style={{ padding: 24 }}>
+                        <div style={S.cardHeader}>
+                            <span style={S.cardTitle}><MdBuild color="#7267ef" /> System Maintenance Tools</span>
+                        </div>
+                        <div style={{ padding: 24, display: 'grid', gap: 24 }}>
+                            {/* Backup Email Test Section */}
+                            <div style={{
+                                borderRadius: 12,
+                                border: '1px solid #edf2f7',
+                                padding: 20,
+                                background: '#f8f9fc'
+                            }}>
+                                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+                                    <div>
+                                        <h4 style={{ fontSize: 15, fontWeight: 700, color: '#1c232f', margin: '0 0 6px 0' }}>
+                                            <MdEmail style={{ marginRight: 8, verticalAlign: 'middle' }} />
+                                            Test Backup Email
+                                        </h4>
+                                        <p style={{ fontSize: 13, color: '#8996a4', margin: 0, lineHeight: 1.6 }}>
+                                            Manually trigger a database backup and send it to the configured email address. This helps verify the backup system is working correctly.
+                                        </p>
+                                    </div>
+                                    <button
+                                        onClick={handleTestEmail}
+                                        disabled={emailTestLoading}
+                                        style={{
+                                            gap: 8,
+                                            borderRadius: 8,
+                                            padding: '10px 16px',
+                                            background: emailTestLoading ? '#94a3b8' : 'linear-gradient(135deg, #ea580c, #f97316)',
+                                            color: 'white',
+                                            border: 'none',
+                                            cursor: emailTestLoading ? 'not-allowed' : 'pointer',
+                                            fontSize: 13,
+                                            fontWeight: 600,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            whiteSpace: 'nowrap',
+                                            flexShrink: 0
+                                        }}
+                                    >
+                                        <MdEmail /> {emailTestLoading ? 'Sending…' : 'Test Email'}
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Info Box */}
+                            <div style={{
+                                borderRadius: 12,
+                                border: '1px solid #d1e7dd',
+                                padding: 16,
+                                background: '#f0f8f6',
+                                fontSize: 13,
+                                color: '#145a32'
+                            }}>
+                                ℹ️ Automatic daily backups run at <strong>midnight IST</strong>. A test email will create a full backup and send it immediately to verify configuration.
+                            </div>
+                        </div>
+                    </div>
+                ) : activeTab === 'database' ? (
+                    <div style={{ padding: 32, textAlign: 'center', color: '#64748b' }}>
+                        <MdStorage size={40} color="#94a3b8" />
+                        <h3 style={{ color: '#1c232f', margin: '12px 0 6px' }}>Database Console</h3>
+                        <p style={{ fontSize: 13, margin: 0 }}>Demo mode — database console is disabled. This demo runs fully on dummy data with no backend.</p>
+                    </div>
                 ) : (
                     /* ── Activity Logs Panel ── */
                     <>
@@ -788,7 +894,7 @@ export default function AdminPage() {
                             </>
                         ) : (
                             <>
-                                <div style={{ overflowX: 'auto' }}>
+                                <div className="table-container">
                                     <table style={S.table}>
                                         <thead>
                                             <tr>

@@ -32,6 +32,11 @@ const settingsData: any = {
     salarySlipPrefix: 'SAL',
     currency: '₹',
     receiptPrefix: 'OXF',
+    whatsappEnabled: true,
+    logoUrl: '',
+    receiptHeader: '',
+    receiptFooter: 'Thank you for your payment.',
+    villages: ['Chityala', 'Demo Village', 'Sample Nagar'],
 };
 
 // ── Fee Structures (demo) ─────────────────────────────────────
@@ -59,10 +64,32 @@ let bookFeeStructures: any[] = Object.entries(classBookFeeMap).map(([cls, fee]) 
     miscFee: 0, totalFee: fee,
 }));
 
+// ── Demo state for newer UI endpoints ────────────────────────
+let waStatus = 'connected';
+let demoUsers: any[] = [
+    { _id: 'demo_admin', name: 'Demo Admin', email: 'demo@example.com', role: 'owner', isActive: true, createdAt: new Date().toISOString() },
+    { _id: 'demo_staff_user', name: 'Demo Teacher', email: 'teacher@example.com', role: 'staff', isActive: true, createdAt: new Date().toISOString() },
+    { _id: 'demo_student_user', name: 'Demo Student', email: 'student@example.com', role: 'student', isActive: true, createdAt: new Date().toISOString() },
+];
+const demoLogs = () => ([
+    { _id: 'log1', action: 'SEND_RECEIPT', description: 'Demo fee receipt sent', performedBy: { name: 'Demo Admin' }, createdAt: new Date().toISOString() },
+    { _id: 'log2', action: 'SEND_REMINDER', description: 'Demo fee reminder sent', performedBy: { name: 'Demo Admin' }, createdAt: new Date(Date.now() - 86400000).toISOString() },
+]);
+const demoMessageLogs = () => students.slice(0, 5).map((s: any, i: number) => ({
+    _id: `msg${i}`, messageId: `demo_msg_${i}`, phone: '98XXXXXX10', action: 'SEND_RECEIPT',
+    status: i === 0 ? 'read' : i === 1 ? 'delivered' : 'sent',
+    studentId: { name: s.name, class: s.class, rollNo: s.rollNo },
+    createdAt: new Date(Date.now() - i * 3600000).toISOString(),
+}));
+
 // ── Router ───────────────────────────────────────────────────
-async function route(method: string, url: string, config: any = {}): Promise<any> {
+async function route(method: string, rawUrl: string, config: any = {}): Promise<any> {
     await delay();
-    const params = config?.params || {};
+    // Demo: normalize query strings + newer fee-records naming to payments
+    const [pathPart, queryPart] = String(rawUrl).split('?');
+    let url = pathPart.replace('/fee-records', '/payments');
+    const queryParams = Object.fromEntries(new URLSearchParams(queryPart || ''));
+    const params = { ...queryParams, ...(config?.params || {}) };
     const payload = config?.data ? (typeof config.data === 'string' ? JSON.parse(config.data) : config.data) : {};
 
     // ── Auth ──────────────────────────────────────────────────
@@ -71,6 +98,67 @@ async function route(method: string, url: string, config: any = {}): Promise<any
 
     // ── Auth extras ───────────────────────────────────────────
     if (url === '/auth/change-password') return ok({ message: 'Demo: Password change simulated' });
+
+
+    // ── WhatsApp (demo, no backend) ───────────────────────────
+    if (url === '/whatsapp/status' || url === '/whatsapp/qr-status') return ok({ status: waStatus, qr: null });
+    if (url === '/whatsapp/connect') { waStatus = 'connected'; return ok({ status: waStatus, message: 'Demo: WhatsApp connected (simulated)' }); }
+    if (url === '/whatsapp/disconnect') { waStatus = 'disconnected'; return ok({ status: waStatus, message: 'Demo: WhatsApp disconnected' }); }
+    if (url === '/whatsapp/logs') return ok({ logs: demoLogs() });
+    if (url === '/whatsapp/message-logs') return ok({ logs: demoMessageLogs() });
+    if (url.startsWith('/whatsapp/')) return ok({ success: true, message: 'Demo: WhatsApp message simulated, nothing sent' });
+
+    // ── Admin users / history / logs / backup (demo) ──────────
+    if (url === '/auth/users' && method === 'GET') return ok({ users: demoUsers });
+    if (url === '/auth/users' && method === 'POST') {
+        const u = { _id: uid(), name: payload.name, email: payload.email, role: payload.role || 'staff', isActive: true, createdAt: new Date().toISOString() };
+        demoUsers.push(u); return ok({ user: u, message: 'Demo: user created' });
+    }
+    const userSub = url.match(/^\/auth\/users\/([^/]+)\/(role|status|password)$/);
+    if (userSub) {
+        const u = demoUsers.find(x => x._id === userSub[1]);
+        if (u && userSub[2] === 'role') u.role = payload.role;
+        if (u && userSub[2] === 'status') u.isActive = payload.isActive;
+        return ok({ success: true, user: u, message: 'Demo: updated' });
+    }
+    const userMatch = url.match(/^\/auth\/users\/([^/]+)$/);
+    if (userMatch && method === 'PUT') {
+        const i = demoUsers.findIndex(x => x._id === userMatch[1]);
+        if (i !== -1) demoUsers[i] = { ...demoUsers[i], ...payload };
+        return ok({ user: demoUsers[i] });
+    }
+    if (userMatch && method === 'DELETE') { demoUsers = demoUsers.filter(x => x._id !== userMatch[1]); return ok({ success: true }); }
+    if (url === '/auth/deleted-history') return ok({ records: [] });
+    if (url.startsWith('/auth/deleted-history/')) return ok({ success: true, message: 'Demo: simulated' });
+    if (url === '/activity-logs') return ok({ logs: demoLogs().map(l => ({ ...l, module: 'demo', performedBy: { name: 'Demo Admin', email: 'demo@example.com' } })), total: 2 });
+    if (url === '/backup/test-email') return ok({ message: 'Demo: backup email simulated, nothing sent' });
+    if (url === '/backup/download') return { data: new Blob(['Demo backup placeholder — dummy data only.'], { type: 'text/plain' }), headers: { 'content-disposition': 'attachment; filename="demo_backup.txt"' } };
+
+    // ── Command palette global search (demo) ──────────────────
+    if (url === '/database/global-search') {
+        const q = String(params.q || '').toLowerCase();
+        const stu = students.filter((s: any) => s.name.toLowerCase().includes(q)).slice(0, 5)
+            .map((s: any) => ({ id: s._id, title: s.name, subtitle: `${s.class} · Roll ${s.rollNo}`, type: 'student', url: '/students' }));
+        const stf = staff.filter((s: any) => s.name.toLowerCase().includes(q)).slice(0, 5)
+            .map((s: any) => ({ id: s._id, title: s.name, subtitle: s.role, type: 'staff', url: '/staff' }));
+        return ok([...stu, ...stf]);
+    }
+    if (url === '/database/execute') return ok({ success: false, message: 'Demo mode: database console disabled' });
+    if (url === '/gemini/context') return ok({ context: { note: 'Demo dummy data', students: students.length, staff: staff.length } });
+
+    // ── Newer student/staff ops ───────────────────────────────
+    if (url === '/students/next-roll-no') {
+        const cls = params.class || '';
+        const count = students.filter((s: any) => s.class === cls).length;
+        return ok({ success: true, nextRollNo: `${String(cls).substring(0, 3).toUpperCase()}${String(count + 1).padStart(2, '0')}` });
+    }
+    const transferMatch = url.match(/^\/students\/([^/]+)\/transfer$/);
+    if (transferMatch) {
+        const s: any = students.find(x => x._id === transferMatch[1]);
+        if (s) { s.transferInfo = { isTransferred: true, ...payload }; s.isActive = false; }
+        return ok({ success: true, student: s, message: 'Demo: transfer simulated' });
+    }
+    if (url === '/staff/promote') return ok({ success: true, message: 'Demo: staff promotion simulated' });
 
     // ── Settings ──────────────────────────────────────────────
     if (url === '/settings') {
@@ -173,6 +261,7 @@ async function route(method: string, url: string, config: any = {}): Promise<any
             return ok({
                 student: students[sIdx],
                 payments: students[sIdx].payments,
+                feePayments: students[sIdx].payments,
                 totalPaid: students[sIdx].totalPaid,
                 pendingAmount: students[sIdx].pendingAmount,
             });
@@ -403,6 +492,7 @@ const API = {
     get: (url: string, config?: any) => route('GET', url, config),
     post: (url: string, data?: any, config?: any) => route('POST', url, { ...config, data }),
     put: (url: string, data?: any, config?: any) => route('PUT', url, { ...config, data }),
+    patch: (url: string, data?: any, config?: any) => route('PATCH', url, { ...config, data }),
     delete: (url: string, config?: any) => route('DELETE', url, config),
     interceptors: {
         request: { use: () => { } },

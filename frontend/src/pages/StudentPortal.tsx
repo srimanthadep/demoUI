@@ -16,7 +16,7 @@ export default function StudentPortal() {
         if (!user?.profileId) { setLoading(false); return; }
         Promise.all([
             API.get(`/students/${user.profileId}`),
-            API.get(`/students/${user.profileId}/payments`),
+            API.get(`/students/${user.profileId}/fee-records`),
             API.get('/settings').catch(() => ({ data: { settings: {} } }))
         ]).then(([s, p, st]) => {
             setStudent(s.data.student);
@@ -51,7 +51,7 @@ export default function StudentPortal() {
                     <div>
                         <h2>{student.name}</h2>
                         <p>Class {student.class} | Roll No: {student.rollNo}</p>
-                        <p style={{ marginTop: 4 }}>{student.studentId} · {settings.academicYear || '2024-25'}</p>
+                        <p style={{ marginTop: 4 }}>{student.studentId} · {settings.academicYear || '2026-27'}</p>
                     </div>
                     <button className="btn btn-secondary btn-sm" style={{ marginLeft: 'auto' }} onClick={logout}>
                         <MdLogout /> Logout

@@ -1,13 +1,14 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import API from '../utils/api';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { generateSalarySlipPDF, exportStaffExcel, exportStaffPDF } from '../utils/pdfUtils';
 import { getCurrentAcademicYear, getAcademicYearOptions } from '../utils/academicYear';
+import { getPDFAutoDownloadEnabled } from '../utils/pdfSettings';
 import {
     MdAdd, MdSearch, MdPayment, MdReceiptLong, MdHistory, MdDateRange,
-    MdFileDownload, MdPictureAsPdf, MdTableChart, MdPerson
+    MdFileDownload, MdPictureAsPdf, MdTableChart, MdPerson, MdKeyboardArrowDown, MdPersonAdd, MdTrendingUp
 } from 'react-icons/md';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Fuse from 'fuse.js';
@@ -24,9 +25,68 @@ import EditSalaryModal from '../components/staff/EditSalaryModal';
 import LeaveModal from '../components/staff/LeaveModal';
 import EditLeaveModal from '../components/staff/EditLeaveModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
+import StaffPromoteModal from '../components/staff/StaffPromoteModal';
 
 const ROLES = ['teacher', 'principal', 'vice_principal', 'admin_staff', 'librarian', 'peon', 'guard', 'accountant', 'other'];
 const ACADEMIC_YEARS = getAcademicYearOptions();
+
+function DropDown({ value, onChange, options, width }: {
+    value: string;
+    onChange: (v: string) => void;
+    options: { label: string; value: string }[];
+    width: number;
+}) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+    const selected = options.find(o => o.value === value) || options[0];
+
+    useEffect(() => {
+        const handler = (e: MouseEvent) => {
+            if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+        };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, []);
+
+    return (
+        <div ref={ref} style={{ position: 'relative', width, flexShrink: 0 }}>
+            <button
+                type="button"
+                onClick={() => setOpen(o => !o)}
+                className="form-control"
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', background: '#fff', textAlign: 'left' }}
+            >
+                <span>{selected.label}</span>
+                <MdKeyboardArrowDown style={{ fontSize: 18, color: '#64748b', transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.15s', flexShrink: 0 }} />
+            </button>
+            {open && (
+                <div className="dropdown-menu-list" style={{
+                    position: 'absolute', top: '100%', left: 0, zIndex: 999,
+                    background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8,
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.12)', minWidth: '100%',
+                    maxHeight: 240, overflowY: 'auto', marginTop: 4
+                }}>
+                    {options.map(opt => (
+                        <div
+                            key={opt.value}
+                            onClick={() => { onChange(opt.value); setOpen(false); }}
+                            style={{
+                                padding: '9px 14px', fontSize: 13, cursor: 'pointer',
+                                background: opt.value === value ? 'var(--primary)' : '#fff',
+                                color: opt.value === value ? '#fff' : '#1e293b',
+                                transition: 'background 0.1s'
+                            }}
+                            onMouseEnter={e => { if (opt.value !== value) (e.currentTarget as HTMLDivElement).style.background = '#f1f5f9'; }}
+                            onMouseLeave={e => { if (opt.value !== value) (e.currentTarget as HTMLDivElement).style.background = '#fff'; }}
+                        >
+                            {opt.label}
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
 
 const generateMonths = () => {
     const months = [];
@@ -73,6 +133,12 @@ export default function StaffPage() {
     const [formData, setFormData] = useState<any>(emptyStaff);
     const [formErrors, setFormErrors] = useState<any>({});
     const [formLoading, setFormLoading] = useState(false);
+
+    // Promote Modal State
+    const [showPromote, setShowPromote] = useState(false);
+    const [promoteLoading, setPromoteLoading] = useState(false);
+    const [promoteForm, setPromoteForm] = useState({ fromYear: getCurrentAcademicYear(), toYear: '' });
+    const [promoteResult, setPromoteResult] = useState<any>(null);
 
     // Delete Modal State
     const [showDeleteConfirm, setShowDeleteConfirm] = useState<Staff | null>(null);
@@ -256,13 +322,16 @@ export default function StaffPage() {
         setSalaryLoading(true);
         try {
             const staffName = showSalary?.name || 'Staff Member';
-            await API.post(`/staff/${showSalaryId}/salaries`, {
+            const res = await API.post(`/staff/${showSalaryId}/salaries`, {
                 ...salaryForm,
                 amount: Number(salaryForm.amount),
                 baseAmount: Number(salaryForm.baseAmount || 0),
                 cuttings: Number(salaryForm.cuttings || 0)
             });
             toast.success('Salary payment recorded!');
+            if (res.data.payment && getPDFAutoDownloadEnabled()) {
+                generateSalarySlipPDF(res.data.staff, res.data.payment, settings);
+            }
             addNotification({
                 type: 'salary',
                 title: 'Salary Paid',
@@ -275,11 +344,7 @@ export default function StaffPage() {
         finally { setSalaryLoading(false); }
     };
 
-    const downloadLatestPayslip = (s: Staff) => {
-        if (!s.salaryPayments?.length) return;
-        const last = s.salaryPayments[s.salaryPayments.length - 1];
-        generateSalarySlipPDF(s, last, settings);
-    };
+
 
     const openEditSalary = (payment: any) => {
         if (!showHistory) return;
@@ -399,97 +464,195 @@ export default function StaffPage() {
         else { setSortField(field); setSortDir(1); }
     };
 
+    const handleWhatsApp = async (s: Staff) => {
+        if (!s.phone) {
+            toast.error('No phone number found');
+            return;
+        }
+        const t = toast.loading(`Sending salary notification to ${s.name}...`);
+        try {
+            const res = await API.post(`/whatsapp/send-salary-notification/${s._id}`);
+            toast.success(res.data.message || 'Notification sent!', { id: t });
+        } catch (err: any) {
+            toast.error(err.response?.data?.message || 'Failed to send notification', { id: t });
+        }
+    };
+
+    const handlePromote = async () => {
+        setPromoteLoading(true);
+        try {
+            const res = await API.post('/staff/promote', promoteForm);
+            setPromoteResult(res.data);
+            queryClient.invalidateQueries({ queryKey: ['staff'] });
+            addNotification({
+                title: 'Staff Promoted',
+                message: `Staff promotion completed for ${promoteForm.fromYear} to ${promoteForm.toYear}.`,
+                type: 'promotion'
+            });
+        } catch (err: any) {
+            toast.error(err.response?.data?.message || 'Promotion failed');
+        } finally {
+            setPromoteLoading(false);
+        }
+    };
+
     return (
         <div>
-            {/* Controls */}
-            <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="card glass" style={{ marginBottom: 20 }}>
-                <div className="card-header">
-                    <div className="filters-bar">
-                        <div className="search-bar" style={{ minWidth: 260 }}>
+            {/* ── Page Header (desktop) ── */}
+            <div className="desktop-only" style={{ background: '#f9cb5b', margin: '-28px -28px 0 -28px', padding: '28px 28px 70px 28px', borderRadius: '0 0 1% 1% / 0 0 8px 8px', position: 'relative' }}>
+                <div style={{ display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                <div style={{ flexShrink: 0 }}>
+                    <h1 style={{ fontSize: 28, fontWeight: 900, color: '#1a1a1a', margin: 0, letterSpacing: '-0.5px' }}>Staff Directory</h1>
+                    <p style={{ margin: '4px 0 0', fontSize: 13, color: '#4a3f00' }}>Manage staff records, roles, and salary payments.</p>
+                </div>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'nowrap' }}>
+                    {(user?.role === 'admin' || user?.role === 'owner') && (
+                        <button
+                            style={{ display: 'flex', alignItems: 'center', gap: 7, height: 44, padding: '0 22px', fontSize: 14, fontWeight: 600, borderRadius: 11, border: '2px solid rgba(255,255,255,0.7)', background: 'rgba(255,255,255,0.15)', color: '#1a1a1a', cursor: 'pointer', backdropFilter: 'blur(4px)', transition: 'all 0.2s' }}
+                            onClick={() => { setPromoteResult(null); setShowPromote(true); }}
+                            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.85)'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.15)'; }}
+                        >
+                            <MdTrendingUp style={{ fontSize: 18 }} /> Promote
+                        </button>
+                    )}
+                    <button
+                        style={{ display: 'flex', alignItems: 'center', gap: 7, height: 44, padding: '0 26px', fontSize: 14, fontWeight: 700, borderRadius: 11, border: 'none', background: '#242f8c', color: '#fff', cursor: 'pointer', boxShadow: '0 4px 14px rgba(36,47,140,0.35)', transition: 'all 0.2s' }}
+                        onClick={() => { setEditStaff(null); setFormData(emptyStaff); setFormErrors({}); setShowForm(true); }}
+                        onMouseEnter={e => { e.currentTarget.style.background = '#1a2270'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(36,47,140,0.45)'; }}
+                        onMouseLeave={e => { e.currentTarget.style.background = '#242f8c'; e.currentTarget.style.boxShadow = '0 4px 14px rgba(36,47,140,0.35)'; }}
+                    >
+                        <MdPersonAdd style={{ fontSize: 18 }} /> Add Staff
+                    </button>
+                </div>
+                </div>
+            </div>
+
+            {/* ── Merged Card: filters + tabs + table ── */}
+            <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="card pull-up-card" style={{ marginBottom: 20, padding: 0, overflow: 'visible', position: 'relative', zIndex: 10 }}>
+                {/* Search + dropdowns row (Desktop) */}
+                <div className="desktop-only">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', padding: '16px 16px', borderBottom: '1px solid #f1f5f9', overflow: 'visible', position: 'relative', zIndex: 100 }}>
+                        <div className="search-bar" style={{ flex: '1 1 240px', minWidth: 200 }}>
                             <MdSearch className="search-icon" />
                             <input placeholder="Search name, ID, phone..." value={search} onChange={e => setSearch(e.target.value)} />
                         </div>
-                        <select className="form-control" style={{ width: 140 }} value={roleFilter} onChange={e => { setRoleFilter(e.target.value); setPage(1); }}>
-                            <option value="">All Roles</option>
-                            {ROLES.map(r => <option key={r} value={r}>{ROLE_DISPLAY(r)}</option>)}
-                        </select>
-                        <select className="form-control" style={{ width: 130 }} value={yearFilter} onChange={e => { setYearFilter(e.target.value); setPage(1); }}>
-                            <option value="">All Sessions</option>
-                            {ACADEMIC_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
-                        </select>
-                    </div>
-                    <div style={{ display: 'flex', gap: 10 }}>
-                        <div className="btn-group">
-                            <button
-                                className="btn btn-secondary"
-                                disabled={isLoading}
-                                onClick={async () => {
-                                    const loadingToast = toast.loading('Exporting all staff to Excel...');
-                                    try {
-                                        const params: any = { limit: 1000 };
-                                        if (roleFilter) params.role = roleFilter;
-                                        if (yearFilter) params.academicYear = yearFilter;
-                                        const res = await API.get('/staff', { params });
-                                        exportStaffExcel(res.data.staff);
-                                        toast.success('Excel ready!', { id: loadingToast });
-                                    } catch {
-                                        toast.error('Export failed', { id: loadingToast });
-                                    }
-                                }}
-                                title="Export to Excel"
-                            >
-                                <MdTableChart />
+                        <DropDown
+                            value={roleFilter}
+                            onChange={v => { setRoleFilter(v); setPage(1); }}
+                            options={[{ label: 'All Roles', value: '' }, ...ROLES.map(r => ({ label: ROLE_DISPLAY(r), value: r }))]}
+                            width={160}
+                        />
+                        <DropDown
+                            value={yearFilter}
+                            onChange={v => { setYearFilter(v); setPage(1); }}
+                            options={[{ label: 'All Sessions', value: '' }, ...ACADEMIC_YEARS.map(y => ({ label: y, value: y }))]}
+                            width={140}
+                        />
+                        {/* Mobile action buttons inline */}
+                        <div className="mobile-only" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <button className="btn btn-secondary btn-sm" disabled={isLoading}
+                                onClick={async () => { const t = toast.loading('Exporting...'); try { const params: any = { limit: 1000 }; if (roleFilter) params.role = roleFilter; const res = await API.get('/staff', { params }); exportStaffExcel(res.data.staff); toast.success('Excel ready!', { id: t }); } catch { toast.error('Export failed', { id: t }); } }}>
+                                <MdTableChart /> Excel
                             </button>
-                            <button
-                                className="btn btn-secondary"
-                                disabled={isLoading}
-                                onClick={async () => {
-                                    const loadingToast = toast.loading('Exporting all staff to PDF...');
-                                    try {
-                                        const params: any = { limit: 1000 };
-                                        if (roleFilter) params.role = roleFilter;
-                                        if (yearFilter) params.academicYear = yearFilter;
-                                        const res = await API.get('/staff', { params });
-                                        exportStaffPDF(res.data.staff, settings);
-                                        toast.success('PDF ready!', { id: loadingToast });
-                                    } catch {
-                                        toast.error('Export failed', { id: loadingToast });
-                                    }
-                                }}
-                                title="Export to PDF"
-                            >
-                                <MdPictureAsPdf />
+                            <button className="btn btn-secondary btn-sm" disabled={isLoading}
+                                onClick={async () => { const t = toast.loading('Exporting...'); try { const params: any = { limit: 1000 }; if (roleFilter) params.role = roleFilter; const res = await API.get('/staff', { params }); exportStaffPDF(res.data.staff, settings); toast.success('PDF ready!', { id: t }); } catch { toast.error('Export failed', { id: t }); } }}>
+                                <MdPictureAsPdf /> PDF
                             </button>
                         </div>
-                        <button className="btn btn-primary hover-lift" onClick={() => { setEditStaff(null); setFormData(emptyStaff); setFormErrors({}); setShowForm(true); }}>
-                            <MdAdd /> Add Staff
-                        </button>
                     </div>
                 </div>
-                <div style={{ padding: '8px 24px', fontSize: 13, color: '#64748b' }}>
-                    Found <strong>{totalStaffCount}</strong> staff members •
-                    Showing <strong>{staff.length}</strong> on this page
-                </div>
-                <div className="status-filter-pills" role="group" aria-label="Filter staff by salary status">
-                    {[
-                        { label: 'All Staff', value: '' },
-                        { label: 'Paid', value: 'paid' },
-                        { label: 'Due', value: 'unpaid' },
-                    ].map(opt => (
-                        <button
-                            key={opt.value}
-                            className={`status-filter-pill${statusFilter === opt.value ? ' active' : ''}`}
-                            aria-pressed={statusFilter === opt.value}
-                            onClick={() => { setStatusFilter(opt.value); setPage(1); }}
-                        >
-                            {opt.label}
-                        </button>
-                    ))}
-                </div>
-            </motion.div >
 
-            {/* Table (desktop) / Cards (mobile) */}
-            <div className="card">
+                {/* Mobile Filter Toolbar */}
+                <div className="mobile-only" style={{ padding: '16px 16px', borderBottom: '1px solid #f1f5f9' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <div className="search-bar" style={{ width: '100%' }}>
+                            <MdSearch className="search-icon" />
+                            <input placeholder="Search staff..." value={search} onChange={e => setSearch(e.target.value)} />
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                            <select className="form-control" style={{ flex: 1 }} value={roleFilter} onChange={e => { setRoleFilter(e.target.value); setPage(1); }}>
+                                <option value="">All Roles</option>
+                                {ROLES.map(r => <option key={r} value={r}>{ROLE_DISPLAY(r)}</option>)}
+                            </select>
+                            <select className="form-control" style={{ flex: 1 }} value={yearFilter} onChange={e => { setYearFilter(e.target.value); setPage(1); }}>
+                                {ACADEMIC_YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+                            </select>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                            <button className="btn btn-secondary btn-sm" style={{ flex: 1 }} disabled={isLoading}
+                                onClick={async () => { const t = toast.loading('Exporting...'); try { const params: any = { limit: 1000 }; if (roleFilter) params.role = roleFilter; const res = await API.get('/staff', { params }); exportStaffExcel(res.data.staff); toast.success('Excel ready!', { id: t }); } catch { toast.error('Export failed', { id: t }); } }}>
+                                <MdTableChart /> Excel
+                            </button>
+                            <button className="btn btn-secondary btn-sm" style={{ flex: 1 }} disabled={isLoading}
+                                onClick={async () => { const t = toast.loading('Exporting...'); try { const params: any = { limit: 1000 }; if (roleFilter) params.role = roleFilter; const res = await API.get('/staff', { params }); exportStaffPDF(res.data.staff, settings); toast.success('PDF ready!', { id: t }); } catch { toast.error('Export failed', { id: t }); } }}>
+                                <MdPictureAsPdf /> PDF
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Tabs (Desktop) */}
+                <div className="desktop-only">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 8px', borderBottom: '1px solid #f1f5f9' }}>
+                        <div style={{ display: 'flex', gap: 2 }}>
+                            {[
+                                { label: 'All Staff', value: '' },
+                                { label: 'Paid', value: 'paid' },
+                                { label: 'Due', value: 'unpaid' },
+                            ].map(tab => (
+                                <button
+                                    key={tab.value}
+                                    onClick={() => { setStatusFilter(tab.value); setPage(1); }}
+                                    style={{
+                                        padding: '8px 16px', fontSize: 13, fontWeight: statusFilter === tab.value ? 700 : 500,
+                                        background: 'transparent', border: 'none', cursor: 'pointer',
+                                        borderBottom: statusFilter === tab.value ? '2px solid var(--primary)' : '2px solid transparent',
+                                        color: statusFilter === tab.value ? 'var(--primary)' : '#64748b',
+                                        transition: 'all 0.15s'
+                                    }}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
+                        <div style={{ fontSize: 13, color: '#64748b', paddingRight: 8 }}>
+                            Found <strong style={{ color: '#0f172a' }}>{totalStaffCount}</strong> staff members •
+                            Showing <strong style={{ color: '#0f172a' }}>{staff.length}</strong> on this page
+                        </div>
+                    </div>
+                </div>
+
+                {/* Tabs (Mobile) */}
+                <div className="mobile-only">
+                    <div style={{ display: 'flex', borderBottom: '1px solid #f1f5f9' }}>
+                        {[
+                            { label: 'All', value: '' },
+                            { label: 'Paid', value: 'paid' },
+                            { label: 'Due', value: 'unpaid' },
+                        ].map(tab => (
+                            <button
+                                key={tab.value}
+                                onClick={() => { setStatusFilter(tab.value); setPage(1); }}
+                                style={{
+                                    flex: 1,
+                                    padding: '12px 10px', fontSize: 12, fontWeight: statusFilter === tab.value ? 700 : 500,
+                                    background: 'transparent', border: 'none', cursor: 'pointer',
+                                    borderBottom: statusFilter === tab.value ? '3px solid var(--primary)' : '3px solid transparent',
+                                    color: statusFilter === tab.value ? 'var(--primary)' : '#64748b',
+                                    transition: 'all 0.15s'
+                                }}
+                            >
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div style={{ padding: '8px 16px', fontSize: 12, color: '#64748b', borderBottom: '1px solid #f1f5f9', textAlign: 'center' }}>
+                        Found <strong>{totalStaffCount}</strong> staff members • Showing <strong>{staff.length}</strong>
+                    </div>
+                </div>
+
+                {/* Table (desktop) / Cards (mobile) */}
                 <div className="desktop-only">
                     <StaffTable
                         staff={filteredStaff}
@@ -507,7 +670,6 @@ export default function StaffPage() {
                                 paymentDate: new Date().toISOString().split('T')[0]
                             }));
                         }}
-                        downloadLatestPayslip={downloadLatestPayslip}
                         onViewHistory={openHistory}
                         onViewLeaves={(s) => setShowLeavesId(s._id)}
                         sortField={sortField}
@@ -515,6 +677,7 @@ export default function StaffPage() {
                         toggleSort={toggleSort}
                         getStatus={getStatus}
                         roleDisplay={ROLE_DISPLAY}
+                        onWhatsApp={handleWhatsApp}
                     />
                 </div>
                 <div className="mobile-only">
@@ -534,11 +697,11 @@ export default function StaffPage() {
                                 paymentDate: new Date().toISOString().split('T')[0]
                             }));
                         }}
-                        downloadLatestPayslip={downloadLatestPayslip}
                         onViewHistory={openHistory}
                         onViewLeaves={(s) => setShowLeavesId(s._id)}
                         getStatus={getStatus}
                         roleDisplay={ROLE_DISPLAY}
+                        onWhatsApp={handleWhatsApp}
                     />
                 </div>
 
@@ -564,9 +727,19 @@ export default function StaffPage() {
                         </button>
                     </div>
                 )}
-            </div >
+            </motion.div>
 
             {/* Modals */}
+            <StaffPromoteModal
+                show={showPromote}
+                promoteLoading={promoteLoading}
+                promoteResult={promoteResult}
+                promoteForm={promoteForm}
+                academicYears={ACADEMIC_YEARS}
+                onClose={() => setShowPromote(false)}
+                onFormChange={(f, v) => setPromoteForm(prev => ({ ...prev, [f]: v }))}
+                onPromote={handlePromote}
+            />
             <StaffForm
                 show={showForm}
                 editStaff={editStaff}

@@ -107,7 +107,7 @@ export default function StudentCards({
                                         >
                                             {s.name}
                                         </h3>
-                                        <p className="student-card-meta">ID: {s.studentId} • Roll: {s.rollNo}</p>
+                                        <p className="student-card-meta">ID: {s.studentId} • Roll: {s.rollNo} • {s.village || 'N/A'}</p>
                                     </div>
                                     <span className={`badge ${STATUS_BADGE_CLASS[status] || 'badge-unpaid'}`}>
                                         {STATUS_LABEL[status] || status.toUpperCase()}

@@ -1,14 +1,14 @@
 {
   "id": "/",
-  "name": "Oxford School Management",
-  "short_name": "OxfordSchool",
-  "description": "Oxford School Management System for fee and salary management",
+  "name": "Oxford School Chityala \u2013 Fee Management (Demo)",
+  "short_name": "Oxford School",
+  "description": "Demo UI of Oxford School Chityala fee and salary management system. Dummy data only.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#4f46e5",
+  "background_color": "#0f172a",
+  "theme_color": "#1a237e",
   "icons": [
     {
       "src": "/pwa-192x192.png",
@@ -34,5 +34,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "lang": "en-IN"
 }

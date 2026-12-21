@@ -7,7 +7,7 @@ import { MdSave, MdSettings, MdAccountBalance, MdMenuBook, MdLockOutline, MdUplo
 import { Settings, FeeStructure, BookFeeStructure } from '../types';
 import { useZoom } from '../hooks/useZoom';
 import { useTheme, THEME_PRESETS, buildSidebarGradient, type ThemeColors } from '../hooks/useTheme';
-import { useSettings } from '../context/SettingsContext';
+import { usePDFSettings } from '../hooks/usePDFSettings';
 
 const CLASSES = ['Nursery', 'LKG', 'UKG', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
 
@@ -19,7 +19,6 @@ export default function SettingsPage() {
     const [saving, setSaving] = useState(false);
     const [activeTab, setActiveTab] = useState('general');
     const { addNotification } = useNotifications();
-    const { refreshSettings } = useSettings();
     const [passForm, setPassForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
     const [passLoading, setPassLoading] = useState(false);
     const [editFee, setEditFee] = useState<string | null>(null);
@@ -35,6 +34,9 @@ export default function SettingsPage() {
     // Theme switcher
     const { themeId, selectTheme, customColors, updateCustomColors, isCustom } = useTheme();
 
+    // PDF Auto Download toggle
+    const { autoDownloadEnabled, toggleAutoDownload } = usePDFSettings();
+
     useEffect(() => {
         Promise.all([
             API.get('/settings'),
@@ -42,6 +44,9 @@ export default function SettingsPage() {
             API.get('/settings/book-fee-structures')
         ]).then(([s, f, b]) => {
             setSettings(s.data.settings);
+            if (s.data.settings?.academicYear) {
+                localStorage.setItem('academicYear', s.data.settings.academicYear);
+            }
             setFeeStructures(f.data.structures);
             setBookFeeStructures(b.data.structures);
         }).catch(() => toast.error('Failed to load settings'))
@@ -53,8 +58,10 @@ export default function SettingsPage() {
         setSaving(true);
         try {
             await API.put('/settings', settings);
+            if (settings?.academicYear) {
+                localStorage.setItem('academicYear', settings.academicYear);
+            }
             toast.success('Settings saved!');
-            refreshSettings();
             addNotification({
                 type: 'info',
                 title: 'System Settings Updated',
@@ -234,9 +241,11 @@ export default function SettingsPage() {
                     <button className={`btn ${activeTab === 'appearance' ? 'btn-primary' : 'btn-secondary'} btn-sm`}
                         onClick={() => setActiveTab('appearance')}>🎨 Appearance</button>
                     <button className={`btn ${activeTab === 'fees' ? 'btn-primary' : 'btn-secondary'} btn-sm`}
-                        onClick={() => setActiveTab('fees')}>💰 Tuition Fee Structures</button>
+                        onClick={() => setActiveTab('fees')}>💰 School Fee Structures</button>
                     <button className={`btn ${activeTab === 'books' ? 'btn-primary' : 'btn-secondary'} btn-sm`}
                         onClick={() => setActiveTab('books')}>📚 Book's Fee Structures</button>
+                    <button className={`btn ${activeTab === 'villages' ? 'btn-primary' : 'btn-secondary'} btn-sm`}
+                        onClick={() => setActiveTab('villages')}>🏘️ Villages</button>
                     <button className={`btn ${activeTab === 'security' ? 'btn-primary' : 'btn-secondary'} btn-sm`}
                         onClick={() => setActiveTab('security')}>🔐 Security</button>
                 </div>
@@ -330,6 +339,18 @@ export default function SettingsPage() {
                                     <input className="form-control" value={settings.salarySlipPrefix || 'SAL'}
                                         onChange={e => setSettings({ ...settings, salarySlipPrefix: e.target.value })} />
                                 </div>
+                                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                                    <label className="form-label">Receipt Tagline (Header)</label>
+                                    <input className="form-control" value={settings.receiptHeader || ''}
+                                        placeholder="e.g. An English Medium Co-Education School"
+                                        onChange={e => setSettings({ ...settings, receiptHeader: e.target.value })} />
+                                </div>
+                                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                                    <label className="form-label">Receipt Footer Note</label>
+                                    <textarea className="form-control" value={settings.receiptFooter || ''}
+                                        placeholder="e.g. Thank you for your payment"
+                                        onChange={e => setSettings({ ...settings, receiptFooter: e.target.value })} />
+                                </div>
                             </div>
 
                             <div className="form-section-title">Display</div>
@@ -367,6 +388,48 @@ export default function SettingsPage() {
                                     <span style={{
                                         position: 'absolute',
                                         left: zoomEnabled ? 22 : 2,
+                                        width: 20,
+                                        height: 20,
+                                        borderRadius: '50%',
+                                        background: '#fff',
+                                        boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                                        transition: 'left 0.2s',
+                                    }} />
+                                </button>
+                            </div>
+
+                            {/* PDF Auto Download toggle */}
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
+                                <div>
+                                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>Auto Download PDFs</div>
+                                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                                        Automatically download fee receipts and salary slips after recording
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={autoDownloadEnabled}
+                                    aria-label="Auto Download PDFs"
+                                    onClick={toggleAutoDownload}
+                                    style={{
+                                        position: 'relative',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        width: 44,
+                                        height: 24,
+                                        borderRadius: 12,
+                                        border: 'none',
+                                        cursor: 'pointer',
+                                        background: autoDownloadEnabled ? 'var(--primary, #1a237e)' : '#d1d5db',
+                                        transition: 'background 0.2s',
+                                        flexShrink: 0,
+                                        padding: 0,
+                                    }}
+                                >
+                                    <span style={{
+                                        position: 'absolute',
+                                        left: autoDownloadEnabled ? 22 : 2,
                                         width: 20,
                                         height: 20,
                                         borderRadius: '50%',
@@ -694,6 +757,81 @@ export default function SettingsPage() {
                             </div>
                         </div>
                     )}
+                </div>
+            )}
+
+            {activeTab === 'villages' && settings && (
+                <div className="card">
+                    <div className="card-header"><h2>🏘️ Manage Villages</h2></div>
+                    <div className="card-body">
+                        <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>
+                            Add or remove villages that appear in the student registration and filtering options.
+                        </p>
+                        
+                        <div style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
+                            <input 
+                                className="form-control" 
+                                placeholder="Add new village name..." 
+                                id="new-village-input"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        const input = e.target as HTMLInputElement;
+                                        const val = input.value.trim();
+                                        if (val && !settings.villages?.includes(val)) {
+                                            const newVillages = [...(settings.villages || []), val];
+                                            setSettings({ ...settings, villages: newVillages });
+                                            input.value = '';
+                                        }
+                                    }
+                                }}
+                            />
+                            <button className="btn btn-primary" onClick={() => {
+                                const input = document.getElementById('new-village-input') as HTMLInputElement;
+                                const val = input.value.trim();
+                                if (val && !settings.villages?.includes(val)) {
+                                    const newVillages = [...(settings.villages || []), val];
+                                    setSettings({ ...settings, villages: newVillages });
+                                    input.value = '';
+                                }
+                            }}>Add</button>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
+                            {(settings.villages || []).map((village: string, idx: number) => (
+                                <div key={idx} style={{ 
+                                    display: 'flex', 
+                                    alignItems: 'center', 
+                                    justifyContent: 'space-between', 
+                                    padding: '10px 14px', 
+                                    background: 'var(--bg-secondary)', 
+                                    borderRadius: 10,
+                                    border: '1px solid var(--border)'
+                                }}>
+                                    <span style={{ fontWeight: 600 }}>{village}</span>
+                                    <button 
+                                        onClick={() => {
+                                            const newVillages = (settings.villages || []).filter((v: string) => v !== village);
+                                            setSettings({ ...settings, villages: newVillages });
+                                        }}
+                                        style={{ 
+                                            background: 'transparent', 
+                                            border: 'none', 
+                                            color: '#ef4444', 
+                                            cursor: 'pointer',
+                                            padding: 4,
+                                            display: 'flex',
+                                            alignItems: 'center'
+                                        }}
+                                    >✕</button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="modal-footer" style={{ padding: '16px 24px' }}>
+                        <button className="btn btn-primary" onClick={saveSettings} disabled={saving}>
+                            <MdSave /> {saving ? 'Saving...' : 'Save Villages'}
+                        </button>
+                    </div>
                 </div>
             )}
 

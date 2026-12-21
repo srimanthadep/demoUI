@@ -1,5 +1,5 @@
-import React from 'react';
 import { MdPerson, MdClose } from 'react-icons/md';
+import CustomSelect from '../CustomSelect';
 
 interface StudentFormProps {
     show: boolean;
@@ -11,6 +11,7 @@ interface StudentFormProps {
     onSubmit: (e: React.FormEvent) => void;
     setFormData: (data: any) => void;
     classes: string[];
+    villages: string[];
 }
 
 export default function StudentForm({
@@ -22,7 +23,8 @@ export default function StudentForm({
     onClose,
     onSubmit,
     setFormData,
-    classes
+    classes,
+    villages
 }: StudentFormProps) {
     if (!show) return null;
 
@@ -46,16 +48,29 @@ export default function StudentForm({
                             </div>
                             <div className="form-group">
                                 <label className="form-label">Gender</label>
-                                <select className="form-control" value={formData.gender} onChange={e => setFormData({ ...formData, gender: e.target.value })}>
-                                    <option value="male">Male</option>
-                                    <option value="female">Female</option>
-                                    <option value="other">Other</option>
-                                </select>
+                                <CustomSelect 
+                                    value={formData.gender}
+                                    onChange={val => setFormData({ ...formData, gender: val })}
+                                    options={[
+                                        { label: 'Male', value: 'male' },
+                                        { label: 'Female', value: 'female' },
+                                        { label: 'Other', value: 'other' }
+                                    ]}
+                                />
                             </div>
                             <div className="form-group">
                                 <label className="form-label">Date of Birth</label>
                                 <input type="date" className="form-control" value={formData.dateOfBirth}
                                     onChange={e => setFormData({ ...formData, dateOfBirth: e.target.value })} />
+                            </div>
+                            <div className="form-group">
+                                <label className="form-label">Village <span className="required">*</span></label>
+                                <CustomSelect 
+                                    value={formData.village}
+                                    onChange={val => setFormData({ ...formData, village: val })}
+                                    options={villages.map(v => ({ label: v, value: v }))}
+                                    placeholder="Select Village"
+                                />
                             </div>
                             <div className="form-group">
                                 <label className="form-label">Address</label>
@@ -69,10 +84,11 @@ export default function StudentForm({
                         <div className="form-grid">
                             <div className="form-group">
                                 <label className="form-label">Class <span className="required">*</span></label>
-                                <select className="form-control" value={formData.class}
-                                    onChange={e => setFormData({ ...formData, class: e.target.value })}>
-                                    {classes.map(c => <option key={c} value={c}>{c}</option>)}
-                                </select>
+                                <CustomSelect 
+                                    value={formData.class}
+                                    onChange={val => setFormData({ ...formData, class: val })}
+                                    options={classes.map(c => ({ label: c, value: c }))}
+                                />
                             </div>
 
                             <div className="form-group">
@@ -116,11 +132,11 @@ export default function StudentForm({
                         <div className="form-section-title">Fee Details</div>
                         <div className="form-grid">
                             <div className="form-group">
-                                <label className="form-label">Total Tuition Fee <span className="required">*</span></label>
+                                <label className="form-label">Total School Fee <span className="required">*</span></label>
                                 <input type="number" className={`form-control ${formErrors.totalFee ? 'error' : ''}`}
                                     value={formData.totalFee} onChange={e => setFormData({ ...formData, totalFee: e.target.value })}
                                     onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                                    placeholder="Annual tuition fee" min="0" />
+                                    placeholder="Annual school fee" min="0" />
                                 {formErrors.totalFee && <p className="form-error">{formErrors.totalFee}</p>}
                             </div>
                             <div className="form-group">

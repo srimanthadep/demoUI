@@ -376,20 +376,22 @@ export default function AttendancePage() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                                 <MdFilterList style={{ color: 'var(--text-muted)', fontSize: 18 }} />
                                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Class:</span>
-                                {CLASSES.map((cls) => (
-                                    <button
-                                        key={cls}
-                                        onClick={() => setViewClass(cls)}
-                                        style={{
-                                            padding: '6px 14px', borderRadius: 99, fontSize: 12, fontWeight: 600, border: 'none', cursor: 'pointer',
-                                            background: viewClass === cls ? 'var(--primary)' : 'var(--bg-primary)',
-                                            color: viewClass === cls ? 'white' : 'var(--text-secondary)',
-                                            transition: 'all 0.2s',
-                                        }}
-                                    >
-                                        {cls}
-                                    </button>
-                                ))}
+                                <div className="scroll-menu" style={{ marginLeft: 10, flex: 1 }}>
+                                    {CLASSES.map((cls) => (
+                                        <button
+                                            key={cls}
+                                            onClick={() => setViewClass(cls)}
+                                            style={{
+                                                padding: '6px 14px', borderRadius: 99, fontSize: 12, fontWeight: 600, border: 'none', cursor: 'pointer',
+                                                background: viewClass === cls ? 'var(--primary)' : 'var(--bg-primary)',
+                                                color: viewClass === cls ? 'white' : 'var(--text-secondary)',
+                                                transition: 'all 0.2s',
+                                            }}
+                                        >
+                                            {cls}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         </div>
                     )}

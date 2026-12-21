@@ -8,19 +8,33 @@ import {
 import {
     MdPeople, MdSchool, MdAccountBalance, MdWarning,
     MdPayments, MdTrendingUp, MdReceipt, MdCheckCircle, MdRefresh, MdMenuBook,
-    MdArrowUpward, MdArrowDownward, MdGetApp, MdBackup
+    MdArrowUpward, MdArrowDownward, MdCloudDownload, MdGetApp, MdBackup, MdChevronRight
 } from 'react-icons/md';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePWA } from '../hooks/usePWA';
 import toast from 'react-hot-toast';
+import CollectionBreakdownModal from '../components/CollectionBreakdownModal';
+import { getAcademicYearOptions } from '../utils/academicYear';
+import CustomSelect from '../components/CustomSelect';
 
 const COLORS = ['#10b981', '#ef4444', '#f59e0b', '#3b82f6'];
+const DASHBOARD_REFRESH_INTERVAL_MS = 30000;
+const ACADEMIC_YEARS = getAcademicYearOptions();
+
+// Current academic year based on today's date (Apr–Mar cycle boundary)
+function currentAcademicYear(): string {
+    const now = new Date();
+    const base = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    return `${base}-${String(base + 1).slice(2)}`;
+}
 
 export default function Dashboard() {
     const queryClient = useQueryClient();
     const { isInstallable, installApp } = usePWA();
     const [backupLoading, setBackupLoading] = useState(false);
+    const [showBreakdown, setShowBreakdown] = useState(false);
+    const [academicYear, setAcademicYear] = useState<string>(currentAcademicYear());
 
     const handleBackup = async () => {
         if (!window.confirm('Start a full database backup? This may take a moment.')) return;
@@ -50,12 +64,12 @@ export default function Dashboard() {
     };
 
     const { data: dashboardData, isLoading, refetch, isRefetching } = useQuery({
-        queryKey: ['dashboard_stats'],
+        queryKey: ['dashboard_stats', academicYear],
         queryFn: async () => {
-            const res = await API.get('/reports/dashboard');
+            const res = await API.get('/reports/dashboard', { params: { academicYear } });
             return res.data.dashboard;
         },
-        refetchInterval: 30000,
+        refetchInterval: DASHBOARD_REFRESH_INTERVAL_MS,
     });
 
     if (isLoading) return <div className="loading-spinner"><div className="spinner" /></div>;
@@ -71,8 +85,8 @@ export default function Dashboard() {
         .map(([month, amount]: [string, any]) => ({
             month,
             fees: amount,
-            salary: data.monthlySalaryPaid?.[month] || 0,
-            net: (amount as number) - (data.monthlySalaryPaid?.[month] || 0)
+            expense: data.monthlyOperationalExpenses?.[month] || 0,
+            net: (amount as number) - (data.monthlyOperationalExpenses?.[month] || 0)
         }))
         .slice(-6);
 
@@ -99,16 +113,24 @@ export default function Dashboard() {
             <div className="card-header" style={{ marginBottom: 24, padding: 0, border: 'none', background: 'transparent' }}>
                 <div>
                     <h1 style={{ fontSize: 'clamp(20px, 5vw, 28px)', fontWeight: 800, color: 'var(--primary)', letterSpacing: '-0.5px' }}>School Analytics</h1>
-                    <p style={{ color: '#64748b', fontSize: 13 }}>Real-time institution overview</p>
+                    <p style={{ color: '#64748b', fontSize: 13 }}>Performance overview for {academicYear}</p>
                 </div>
-                <div className="dashboard-action-buttons" style={{ display: 'flex', gap: 12 }}>
+                <div className="dashboard-action-buttons" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <div style={{ width: 140 }}>
+                        <CustomSelect
+                            value={academicYear}
+                            onChange={setAcademicYear}
+                            options={ACADEMIC_YEARS.map(y => ({ label: y, value: y }))}
+                            placeholder="Academic Year"
+                        />
+                    </div>
                     <button
                         className="btn btn-secondary hover-lift"
                         onClick={handleBackup}
                         disabled={backupLoading}
                         style={{ gap: 8, borderRadius: 12, padding: '12px 20px', background: backupLoading ? '#94a3b8' : 'linear-gradient(135deg, #059669, #10b981)', color: 'white', border: 'none' }}
                     >
-                        <MdBackup className={backupLoading ? 'spin' : ''} /> {backupLoading ? 'Preparing backup…' : 'Download Backup'}
+                        <MdCloudDownload className={backupLoading ? 'spin' : ''} /> {backupLoading ? 'Preparing backup…' : 'Download Backup'}
                     </button>
                     {isInstallable && (
                         <button
@@ -130,7 +152,7 @@ export default function Dashboard() {
             </div>
 
             {/* Stats Grid */}
-            <div className="stats-grid dashboard-stats-grid" style={{ marginBottom: 32 }}>
+            <div className="stats-grid dashboard-stats-grid" style={{ marginBottom: 20 }}>
                 <motion.div variants={itemVariants} className="stat-card glass-blue">
                     <div className="stat-icon"><MdSchool /></div>
                     <div className="stat-value">{data.totalStudents}</div>
@@ -141,34 +163,50 @@ export default function Dashboard() {
                     <div className="stat-value">{data.totalStaff}</div>
                     <div className="stat-label">Active Staff</div>
                 </motion.div>
-                <motion.div variants={itemVariants} className="stat-card glass-green">
+                <motion.div 
+                    variants={itemVariants} 
+                    className="stat-card glass-green"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => setShowBreakdown(true)}
+                    style={{ cursor: 'pointer' }}
+                >
                     <div className="stat-icon" style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}><MdAccountBalance /></div>
-                    <div className="stat-value" style={{ fontSize: 22 }}>{formatCurrency(data.totalFeesCollected)}</div>
-                    <div className="stat-label">Fee Collection</div>
+                    <div className="stat-value">{formatCurrency(data.totalFeesCollected)}</div>
+                    <div className="stat-label" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        Fee Collection <MdChevronRight size={14} style={{ opacity: 0.5 }} />
+                    </div>
                 </motion.div>
-                <motion.div variants={itemVariants} className="stat-card glass-red">
+                <motion.div 
+                    variants={itemVariants} 
+                    className="stat-card glass-red"
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => setShowBreakdown(true)}
+                    style={{ cursor: 'pointer' }}
+                >
                     <div className="stat-icon" style={{ background: 'rgba(239,68,68,0.1)', color: '#ef4444' }}><MdWarning /></div>
-                    <div className="stat-value" style={{ fontSize: 22 }}>{formatCurrency(data.totalFeesPending)}</div>
+                    <div className="stat-value">{formatCurrency(data.totalFeesPending)}</div>
                     <div className="stat-label">Collection Gap</div>
                 </motion.div>
                 <motion.div variants={itemVariants} className="stat-card glass-purple">
                     <div className="stat-icon" style={{ background: 'rgba(139,92,246,0.1)', color: '#8b5cf6' }}><MdPayments /></div>
-                    <div className="stat-value" style={{ fontSize: 22 }}>{formatCurrency(data.totalSalaryPaid)}</div>
+                    <div className="stat-value">{formatCurrency(data.totalSalaryPaid)}</div>
                     <div className="stat-label">Payroll Disbursed</div>
                 </motion.div>
                 <motion.div variants={itemVariants} className="stat-card glass-teal">
                     <div className="stat-icon" style={{ background: 'rgba(20,184,166,0.1)', color: '#14b8a6' }}><MdMenuBook /></div>
-                    <div className="stat-value" style={{ fontSize: 22 }}>{formatCurrency(data.libraryCollected)}</div>
+                    <div className="stat-value">{formatCurrency(data.libraryCollected)}</div>
                     <div className="stat-label">Books Collected</div>
                 </motion.div>
                 <motion.div variants={itemVariants} className="stat-card glass-orange">
                     <div className="stat-icon" style={{ background: 'rgba(249,115,22,0.1)', color: '#f97316' }}><MdMenuBook /></div>
-                    <div className="stat-value" style={{ fontSize: 22 }}>{formatCurrency(data.libraryPending)}</div>
+                    <div className="stat-value">{formatCurrency(data.libraryPending)}</div>
                     <div className="stat-label">Books Pending</div>
                 </motion.div>
                 <motion.div variants={itemVariants} className="stat-card glass-blue">
                     <div className="stat-icon" style={{ background: 'rgba(59,130,246,0.1)', color: '#3b82f6' }}><MdTrendingUp /></div>
-                    <div className="stat-value" style={{ fontSize: 22 }}>{formatCurrency((data.totalFeesCollected || 0) + (data.libraryCollected || 0) - (data.totalSalaryPaid || 0))}</div>
+                    <div className="stat-value">{formatCurrency(data.operatingBalance || 0)}</div>
                     <div className="stat-label">Operating Balance</div>
                 </motion.div>
             </div>
@@ -185,7 +223,7 @@ export default function Dashboard() {
                     <div className="card-body" style={{ padding: '0 20px 20px' }}>
                         <div className="chart-container" style={{ height: 320 }}>
                             <ResponsiveContainer width="100%" height="100%">
-                                <AreaChart data={monthlyData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                                <AreaChart data={monthlyData} margin={{ top: 10, right: 10, left: 0, bottom: 12 }}>
                                     <defs>
                                         <linearGradient id="colorFees" x1="0" y1="0" x2="0" y2="1">
                                             <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.1} />
@@ -200,12 +238,13 @@ export default function Dashboard() {
                                     <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                                     <YAxis width={50} axisLine={false} tickLine={false} tickFormatter={v => `₹${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 11, fill: '#64748b' }} />
                                     <Tooltip
+                                        cursor={false}
                                         contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                                        formatter={v => formatCurrency(v)}
+                                        formatter={(v: any) => formatCurrency(v)}
                                     />
-                                    <Legend iconType="circle" />
+                                    <Legend iconType="circle" wrapperStyle={{ paddingTop: 10 }} />
                                     <Area type="monotone" dataKey="fees" name="Fee Revenue" stroke="var(--primary)" fillOpacity={1} fill="url(#colorFees)" strokeWidth={3} />
-                                    <Area type="monotone" dataKey="salary" name="Staff Payroll" stroke="#f59e0b" fillOpacity={1} fill="url(#colorSalary)" strokeWidth={3} />
+                                    <Area type="monotone" dataKey="expense" name="Total Expenses" stroke="#f59e0b" fillOpacity={1} fill="url(#colorSalary)" strokeWidth={3} />
                                 </AreaChart>
                             </ResponsiveContainer>
                         </div>
@@ -229,8 +268,9 @@ export default function Dashboard() {
                                         {pieData.map((_, i) => <Cell key={i} fill={COLORS[i]} />)}
                                     </Pie>
                                     <Tooltip
+                                        cursor={false}
                                         contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                                        formatter={v => formatCurrency(v)}
+                                        formatter={(v: any) => formatCurrency(v)}
                                     />
                                 </PieChart>
                             </ResponsiveContainer>
@@ -259,17 +299,18 @@ export default function Dashboard() {
                 <div className="card-body" style={{ padding: '0 24px 24px' }}>
                     <div className="chart-container" style={{ height: 320 }}>
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={classWiseData} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
+                            <BarChart data={classWiseData} margin={{ top: 10, right: 10, bottom: 12, left: 0 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                                 <XAxis dataKey="class" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
                                 <YAxis width={50} axisLine={false} tickLine={false} tickFormatter={v => `₹${(v / 1000).toFixed(0)}k`} tick={{ fontSize: 11, fill: '#64748b' }} />
                                 <Tooltip
+                                    cursor={false}
                                     contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                                    formatter={v => formatCurrency(v)}
+                                    formatter={(v: any) => formatCurrency(v)}
                                 />
-                                <Legend iconType="circle" />
-                                <Bar dataKey="collected" name="Total Collected" fill="#10b981" radius={[6, 6, 0, 0]} barSize={32} />
-                                <Bar dataKey="pending" name="Remaining Dues" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={32} />
+                                <Legend iconType="circle" wrapperStyle={{ paddingTop: 10 }} />
+                                <Bar dataKey="collected" name="Total Collected" fill="#10b981" radius={[6, 6, 0, 0]} barSize={32} activeBar={{ fillOpacity: 0.8 }} />
+                                <Bar dataKey="pending" name="Remaining Dues" fill="#ef4444" radius={[6, 6, 0, 0]} barSize={32} activeBar={{ fillOpacity: 0.8 }} />
                             </BarChart>
                         </ResponsiveContainer>
                     </div>
@@ -303,7 +344,7 @@ export default function Dashboard() {
                                     <td><code style={{ fontSize: 12, color: 'var(--primary)', fontWeight: 700 }}>{p.receiptNo || 'N/A'}</code></td>
                                     <td>
                                         <div style={{ fontWeight: 700, color: 'var(--primary)' }}>{p.studentName}</div>
-                                        <div style={{ fontSize: 11, color: '#64748b' }}>Verified Transaction</div>
+                                        <div style={{ fontSize: 11, color: '#64748b', textTransform: 'capitalize' }}>{(p.feeType || 'School').replace('_', ' ')} Fee Payment</div>
                                     </td>
                                     <td><span className="badge badge-admin glass">{p.class}</span></td>
                                     <td style={{ fontWeight: 800, color: '#10b981' }}>{formatCurrency(p.amount)}</td>
@@ -321,6 +362,16 @@ export default function Dashboard() {
                     </table>
                 </div>
             </motion.div>
+
+            <AnimatePresence>
+                {showBreakdown && (
+                    <CollectionBreakdownModal 
+                        isOpen={showBreakdown} 
+                        onClose={() => setShowBreakdown(false)} 
+                        data={data} 
+                    />
+                )}
+            </AnimatePresence>
         </motion.div>
     );
 }

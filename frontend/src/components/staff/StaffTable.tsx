@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MdPayment, MdReceiptLong, MdHistory, MdDateRange, MdEdit, MdDelete } from 'react-icons/md';
+import { MdPayment, MdHistory, MdDateRange, MdEdit, MdDelete } from 'react-icons/md';
+import { FaWhatsapp } from 'react-icons/fa';
 import { formatCurrency, formatDate } from '../../utils/pdfUtils';
 import { Staff } from '../../types';
 import Skeleton from '../Skeleton';
@@ -11,7 +12,6 @@ interface StaffTableProps {
     onEdit: (s: Staff) => void;
     onDelete: (s: Staff) => void;
     onPaySalary: (s: Staff) => void;
-    downloadLatestPayslip: (s: Staff) => void;
     onViewHistory: (s: Staff) => void;
     onViewLeaves: (s: Staff) => void;
     sortField: string;
@@ -19,6 +19,7 @@ interface StaffTableProps {
     toggleSort: (field: string) => void;
     getStatus: (s: Staff) => string;
     roleDisplay: (r: string) => string;
+    onWhatsApp?: (s: Staff) => void;
 }
 
 export default function StaffTable({
@@ -27,14 +28,14 @@ export default function StaffTable({
     onEdit,
     onDelete,
     onPaySalary,
-    downloadLatestPayslip,
     onViewHistory,
     onViewLeaves,
     sortField,
     sortDir,
     toggleSort,
     getStatus,
-    roleDisplay
+    roleDisplay,
+    onWhatsApp
 }: StaffTableProps) {
     const SortArrow = ({ field }: { field: string }) => sortField === field ? (sortDir === 1 ? ' ↑' : ' ↓') : ' ⇅';
 
@@ -127,32 +128,31 @@ export default function StaffTable({
                                 </td>
                                 <td data-label="Actions">
                                     <div className="actions-grid">
-                                        <button className="btn btn-success btn-sm btn-icon hover-lift" title="Pay Salary"
-                                            onClick={() => onPaySalary(s)}>
+                                        <button className="btn btn-icon btn-secondary" title="Pay Salary"
+                                            onClick={() => onPaySalary(s)} style={{ color: '#10b981' }}>
                                             <MdPayment />
                                         </button>
-                                        <button
-                                            className="btn btn-primary btn-sm btn-icon hover-lift"
-                                            title="Download Latest Payslip"
-                                            style={{ opacity: s.totalSalaryPaid > 0 ? 1 : 0.3, cursor: s.totalSalaryPaid > 0 ? 'pointer' : 'default' }}
-                                            onClick={() => s.totalSalaryPaid > 0 && downloadLatestPayslip(s)}>
-                                            <MdReceiptLong />
-                                        </button>
-                                        <button className="btn btn-secondary btn-sm btn-icon hover-lift" title="Salary History"
-                                            onClick={() => onViewHistory(s)}>
+                                        <button className="btn btn-icon btn-secondary" title="Salary History"
+                                            onClick={() => onViewHistory(s)} style={{ color: '#f59e0b' }}>
                                             <MdHistory />
                                         </button>
-                                        <button className="btn btn-secondary btn-sm btn-icon hover-lift" title="Leaves"
-                                            onClick={() => onViewLeaves(s)}>
+                                        <button className="btn btn-icon btn-secondary" title="Leaves"
+                                            onClick={() => onViewLeaves(s)} style={{ color: '#8b5cf6' }}>
                                             <MdDateRange />
                                         </button>
-                                        <button className="btn btn-secondary btn-sm btn-icon hover-lift" title="Edit" onClick={() => onEdit(s)}>
+                                        <button className="btn btn-icon btn-secondary" title="Edit" onClick={() => onEdit(s)} style={{ color: '#3b82f6' }}>
                                             <MdEdit />
                                         </button>
-                                        <button className="btn btn-danger btn-sm btn-icon hover-lift" title="Delete"
-                                            onClick={() => onDelete(s)}>
+                                        <button className="btn btn-icon btn-secondary" title="Delete"
+                                            onClick={() => onDelete(s)} style={{ color: '#ef4444' }}>
                                             <MdDelete />
                                         </button>
+                                        {onWhatsApp && (
+                                            <button className="btn btn-icon btn-secondary" title="WhatsApp Salary Notification"
+                                                onClick={() => onWhatsApp(s)} style={{ color: '#25D366' }}>
+                                                <FaWhatsapp />
+                                            </button>
+                                        )}
                                     </div>
                                 </td>
                             </motion.tr>

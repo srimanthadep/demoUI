@@ -11,6 +11,7 @@ export interface Student {
     parentPhone: string;
     parentEmail?: string;
     dateOfBirth?: string;
+    village?: string;
     address?: string;
     totalFee: number;
     totalBookFee?: number;
@@ -20,6 +21,14 @@ export interface Student {
     pendingBookAmount?: number;
     academicYear: string;
     isActive: boolean;
+    transferInfo?: {
+        isTransferred?: boolean;
+        transferDate?: string;
+        toSchool?: string;
+        tcNumber?: string;
+        reason?: string;
+        remarks?: string;
+    };
     createdAt?: string;
     updatedAt?: string;
     feePayments?: Payment[];
@@ -94,7 +103,7 @@ export interface AuthContextType {
     loading: boolean;
     login: (email: string, password: string) => Promise<User>;
     logout: () => void;
-    refreshUser: () => Promise<void>;
+    refreshUser: () => Promise<void>; // Fix #26: refresh user data from server
     isAdmin: boolean;
     isOwner: boolean;
     isStaff: boolean;
@@ -121,6 +130,10 @@ export interface Settings {
     salarySlipPrefix?: string;
     academicYear?: string;
     currency?: string;
+    logoUrl?: string;
+    receiptHeader?: string;
+    receiptFooter?: string;
+    villages?: string[];
     [key: string]: any;
 }
 

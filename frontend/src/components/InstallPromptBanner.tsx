@@ -51,7 +51,7 @@ export default function InstallPromptBanner() {
                 aria-label="Install app banner"
             >
                 <img
-                    src="/logo.png"
+                    src="/pwa-512x512.png"
                     alt="Oxford School App Logo"
                     style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
                 />

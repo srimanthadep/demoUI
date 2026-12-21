@@ -29,9 +29,9 @@ export default function BulkImportModal({
     return (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !importLoading && onClose()}>
             <div className="modal" style={{ maxWidth: 500 }}>
-                <div className="modal-header" style={{ background: 'linear-gradient(135deg,#64748b,#475569)', borderRadius: '12px 12px 0 0' }}>
-                    <h3 style={{ color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>📤 Bulk Import Students</h3>
-                    <button className="btn-close" style={{ color: '#fff' }} onClick={onClose} disabled={importLoading}><MdClose /></button>
+                <div className="modal-header">
+                    <h3>📤 Bulk Import Students</h3>
+                    <button className="btn-close" onClick={onClose} disabled={importLoading}><MdClose /></button>
                 </div>
                 <div className="modal-body">
                     <div style={{ padding: 14, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, marginBottom: 20 }}>

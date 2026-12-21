@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNotifications } from '../context/NotificationContext';
-import { MdNotifications, MdClose, MdDoneAll, MdDeleteSweep } from 'react-icons/md';
+import { MdNotificationsNone, MdClose, MdDoneAll, MdDeleteSweep } from 'react-icons/md';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const ICON_MAP: Record<string, string> = {
@@ -46,29 +46,28 @@ export default function NotificationBell() {
                 onClick={() => setOpen(o => !o)}
                 title="Notifications"
                 style={{
-                    width: 42, height: 42, borderRadius: '50%',
-                    border: 'none', cursor: 'pointer', display: 'flex',
+                    width: 40, height: 40, borderRadius: '12px',
+                    border: 'none',
+                    cursor: 'pointer', display: 'flex',
                     alignItems: 'center', justifyContent: 'center',
-                    fontSize: 20, background: 'rgba(26,35,126,0.08)',
-                    position: 'relative', transition: 'background 0.3s'
+                    fontSize: 24, background: 'transparent',
+                    position: 'relative', transition: 'all 0.2s ease',
+                    color: 'var(--text-secondary, #475569)'
                 }}
+                className="hover-lift"
             >
-                <MdNotifications />
+                <MdNotificationsNone />
                 {unreadCount > 0 && (
                     <motion.span
                         initial={{ scale: 0 }}
                         animate={{ scale: 1 }}
                         style={{
-                            position: 'absolute', top: 2, right: 2,
-                            background: '#ef4444', color: '#fff',
-                            borderRadius: '50%', width: 18, height: 18,
-                            fontSize: 10, fontWeight: 800,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            border: '2px solid #fff'
+                            position: 'absolute', top: 8, right: 8,
+                            background: '#ef4444', 
+                            borderRadius: '50%', width: 8, height: 8,
+                            boxShadow: '0 0 0 2px #fff',
                         }}
-                    >
-                        {unreadCount > 9 ? '9+' : unreadCount}
-                    </motion.span>
+                    />
                 )}
             </motion.button>
 

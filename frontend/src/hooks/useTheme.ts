@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 
-// ─── Type Definitions ───────────────────────────────────────────────────────
 export interface ThemeColors {
     primary: string;
     primaryLight: string;
@@ -16,18 +15,17 @@ export interface ThemePreset {
     name: string;
     emoji: string;
     colors: ThemeColors;
-    sidebarGradient: string; // CSS linear-gradient
+    sidebarGradient: string;
 }
 
-// ─── 12 Prebuilt Themes ─────────────────────────────────────────────────────
 export const THEME_PRESETS: ThemePreset[] = [
     {
         id: 'oxford-navy',
         name: 'Oxford Navy',
-        emoji: '🏫',
+        emoji: '🏛️',
         colors: {
-            primary: '#1a237e', primaryLight: '#283593', primaryDark: '#0d1b5e',
-            secondary: '#f9a825', secondaryLight: '#ffd54f',
+            primary: '#1a237e', primaryLight: '#3949ab', primaryDark: '#0d1b5e',
+            secondary: '#f9a825', secondaryLight: '#ffc107',
             accent: '#00897b', accentLight: '#4db6ac',
         },
         sidebarGradient: 'linear-gradient(180deg, #0d1b5e 0%, #1a237e 50%, #283593 100%)',
@@ -158,7 +156,6 @@ export const THEME_PRESETS: ThemePreset[] = [
 const THEME_STORAGE_KEY = 'app-theme';
 const CUSTOM_THEME_KEY = 'app-theme-custom';
 
-// ─── Helper: apply CSS variables to :root ───────────────────────────────────
 function applyThemeToDOM(colors: ThemeColors, sidebarGradient: string) {
     const root = document.documentElement;
     root.style.setProperty('--primary', colors.primary);
@@ -178,12 +175,10 @@ function clearThemeFromDOM() {
     props.forEach(p => root.style.removeProperty(p));
 }
 
-// Build sidebar gradient from a primary color
 export function buildSidebarGradient(primaryDark: string, primary: string, primaryLight: string) {
     return `linear-gradient(180deg, ${primaryDark} 0%, ${primary} 50%, ${primaryLight} 100%)`;
 }
 
-// ─── Hook ───────────────────────────────────────────────────────────────────
 export function useTheme() {
     const [themeId, setThemeId] = useState<string>(() => {
         return localStorage.getItem(THEME_STORAGE_KEY) || 'oxford-navy';
@@ -197,7 +192,6 @@ export function useTheme() {
         }
     });
 
-    // Apply theme whenever themeId or customColors change
     useEffect(() => {
         if (themeId === 'custom') {
             const gradient = buildSidebarGradient(customColors.primaryDark, customColors.primary, customColors.primaryLight);
